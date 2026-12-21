@@ -26,7 +26,7 @@ function AuditForm({ onAuditComplete }) {
   };
 
   return (
-    <form className="audit-form" onSubmit={handleAudit}>
+    <form className="audit-form" id="audit-form" onSubmit={handleAudit}>
       <label>Enter website URL</label>
 
       <div className="input-group">

@@ -4,6 +4,11 @@ import {
   LayoutDashboard,
   Globe,
   History as HistoryIcon,
+  Activity,
+  CreditCard,
+  Search,
+  UserRound,
+  Send,
   RefreshCw,
 } from "lucide-react";
 
@@ -65,6 +70,13 @@ function App() {
     try {
       const audit = await getAuditById(id);
       setSelectedAudit(audit);
+      if (window.location.hash === "#audit-results") {
+        document
+          .getElementById("audit-results")
+          ?.scrollIntoView({ behavior: "smooth" });
+      } else {
+        window.location.hash = "audit-results";
+      }
     } catch (error) {
       console.error("Unable to load audit:", error);
     }
@@ -83,6 +95,31 @@ function App() {
           <a className="nav-item active" href="#dashboard">
             <LayoutDashboard size={19} />
             Dashboard
+          </a>
+
+          <a className="nav-item" href="#activity">
+            <Activity size={19} />
+            Activity
+          </a>
+
+          <a className="nav-item" href="#audit-form">
+            <Search size={19} />
+            Audit Form
+          </a>
+
+          <a className="nav-item" href="#payment">
+            <CreditCard size={19} />
+            Payment
+          </a>
+
+          <a className="nav-item" href="#lead-follow-up">
+            <UserRound size={19} />
+            Lead Follow-up
+          </a>
+
+          <a className="nav-item" href="#outreach">
+            <Send size={19} />
+            Outreach Drafts
           </a>
 
           <a className="nav-item" href="#history">
@@ -109,7 +146,7 @@ function App() {
         </header>
 
         {/* Audit form */}
-        <section className="audit-panel">
+        <section className="audit-panel" id="dashboard">
           <h2>Website Inspector</h2>
 
           <p>Enter a public website URL to inspect its metadata.</p>
@@ -117,18 +154,28 @@ function App() {
           <AuditForm onAuditComplete={handleAuditComplete} />
         </section>
 
-        {selectedAudit && <PaymentSection auditId={selectedAudit.id} />}
+        <div id="payment">
+          {selectedAudit && <PaymentSection auditId={selectedAudit.id} />}
+        </div>
 
         {/*  All activities dashboard */}
-        {selectedAudit && <ActivityDashboard auditId={selectedAudit.id} />}
+        <div id="activity">
+          {selectedAudit && <ActivityDashboard auditId={selectedAudit.id} />}
+        </div>
 
-        {selectedAudit && <OutreachDrafts auditId={selectedAudit.id} />}
+        <div id="outreach">
+          {selectedAudit && <OutreachDrafts auditId={selectedAudit.id} />}
+        </div>
 
         {/* Audit results */}
-        <AuditResults audit={selectedAudit} />
-        {selectedAudit && (
-          <LeadForm auditId={selectedAudit.id || selectedAudit.auditId} />
-        )}
+        <div id="audit-results">
+          <AuditResults audit={selectedAudit} />
+        </div>
+        <div id="lead-follow-up">
+          {selectedAudit && (
+            <LeadForm auditId={selectedAudit.id || selectedAudit.auditId} />
+          )}
+        </div>
 
         {/* History */}
         <div id="history">
