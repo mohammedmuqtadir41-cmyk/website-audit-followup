@@ -1,3 +1,4 @@
+
 name: Website Audit Application CI
 
 on:
@@ -14,7 +15,6 @@ on:
 jobs:
   backend-tests:
     name: Run Backend Tests
-
     runs-on: ubuntu-latest
 
     steps:
@@ -24,13 +24,17 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: backend/package-lock.json
 
       - name: Install backend dependencies
         working-directory: backend
         run: npm ci
+
+      - name: Rebuild SQLite native module
+        working-directory: backend
+        run: npm rebuild better-sqlite3
 
       - name: Run automated tests
         working-directory: backend
