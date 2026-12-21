@@ -1,0 +1,88 @@
+const Database = require("better-sqlite3");
+const path = require("path");
+const fs = require("fs");
+
+// Create data folder if it doesn't exist
+const dataDirectory = path.join(__dirname, "../../data");
+
+fs.mkdirSync(dataDirectory, { recursive: true });
+
+// Connect to SQLite database
+const dbPath = path.join(dataDirectory, "website-audit.db");
+
+const db = new Database(dbPath);
+
+// Enable foreign key relationships
+db.pragma("foreign_keys = ON");
+
+// Create audits table
+db.exec(`
+  CREATE TABLE IF NOT EXISTS audits (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    website_url TEXT NOT NULL,
+    final_url TEXT NOT NULL,
+    status_code INTEGER NOT NULL,
+    title TEXT,
+    meta_description TEXT,
+    canonical_url TEXT,
+    first_h1 TEXT,
+    og_title TEXT,
+    og_description TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+`);
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS lead_followups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    audit_id INTEGER NOT NULL,
+    lead_name TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    whatsapp_opt_in INTEGER NOT NULL DEFAULT 0,
+    consent_at TEXT,
+    message_status TEXT DEFAULT 'not_sent',
+    provider_message_id TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (audit_id) REFERENCES audits(id)
+  );
+`);
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS whatsapp_attempts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    lead_id INTEGER NOT NULL,
+    mode TEXT NOT NULL,
+    status TEXT NOT NULL,
+    provider_message_id TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (lead_id) REFERENCES lead_followups(id)
+  );
+`);
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS payments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    audit_id INTEGER NOT NULL,
+    provider_reference TEXT NOT NULL UNIQUE,
+    amount TEXT NOT NULL,
+    currency TEXT NOT NULL DEFAULT 'QAR',
+    payment_mode TEXT NOT NULL DEFAULT 'mock',
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (audit_id) REFERENCES audits(id)
+  );
+
+  CREATE TABLE IF NOT EXISTS payment_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    payment_id INTEGER NOT NULL,
+    event_id TEXT NOT NULL UNIQUE,
+    event_status TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (payment_id) REFERENCES payments(id)
+  );
+`);
+
+console.log("SQLite database connected successfully!");
+
+module.exports = db;

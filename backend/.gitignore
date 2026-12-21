@@ -38,3 +38,6 @@ temp/
 # Runtime files
 *.pid
 *.seed
+
+backend/data/
+frontend/dist/
