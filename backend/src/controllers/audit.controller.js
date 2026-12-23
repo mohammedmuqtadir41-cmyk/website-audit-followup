@@ -1,4 +1,14 @@
-const db = require("../config/database");
+const dbModule = require("../config/database");
+
+const db = dbModule.default ?? dbModule;
+
+console.log("Database diagnostic:", {
+  type: typeof db,
+  constructor: db?.constructor?.name,
+  hasPrepare: typeof db?.prepare === "function",
+  keys: Object.keys(db || {}),
+});
+
 const { auditWebsite } = require("../services/website.service");
 
 // Create a new audit and save it
