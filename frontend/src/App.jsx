@@ -49,21 +49,32 @@ function App() {
     loadHistory();
   }, []);
 
-  const handleAuditComplete = async (audit) => {
-    await loadHistory();
 
-    setSelectedAudit({
-      ...audit.data,
-      id: audit.auditId,
-      auditId: audit.auditId,
-    });
+const handleAuditComplete = async (audit) => {
+  await loadHistory();
 
-    setTimeout(() => {
-      document
-        .getElementById("audit-results")
-        ?.scrollIntoView({ behavior: "smooth" });
-    }, 100);
-  };
+  // Support both the API response and the nested SEO data.
+  const seoData = audit?.data?.data ?? audit?.data ?? audit;
+
+  const auditId =
+    audit?.auditId ??
+    audit?.data?.auditId ??
+    seoData?.auditId ??
+    seoData?.id;
+
+  setSelectedAudit({
+    ...seoData,
+    id: auditId,
+    auditId,
+  });
+
+  setTimeout(() => {
+    document
+      .getElementById("audit-results")
+      ?.scrollIntoView({ behavior: "smooth" });
+  }, 100);
+};
+
 
   const handleSelectAudit = async (id) => {
     try {

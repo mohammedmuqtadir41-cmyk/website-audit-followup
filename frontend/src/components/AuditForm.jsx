@@ -16,7 +16,7 @@ function AuditForm({ onAuditComplete }) {
     try {
       const response = await createAudit(url);
 
-      onAuditComplete(response.data);
+      onAuditComplete(response);
       setUrl("");
     } catch (err) {
       setError(err.response?.data?.message || "Unable to audit this website");
