@@ -838,3 +838,255 @@
     gap: 5px;
   }
 }
+
+
+
+/* Lead follow-up: polished form and responsive WhatsApp actions */
+.lead-followup-card {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(20px, 3vw, 32px);
+}
+
+.lead-followup-card > h2 {
+  margin-top: 0;
+  font-size: clamp(21px, 2.5vw, 25px);
+  letter-spacing: -0.8px;
+}
+
+.lead-followup-card > p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.lead-followup-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 18px;
+  row-gap: 4px;
+  margin-top: 24px;
+}
+
+.lead-followup-form > label:not(.lead-consent) {
+  align-self: end;
+  margin: 12px 0 8px;
+  color: #514b68;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lead-followup-form > input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 12px 14px;
+  color: var(--ink);
+  background: #fbfaff;
+  border: 1px solid #e4e0ef;
+  border-radius: 11px;
+  outline: none;
+  font-size: 13px;
+  transition: border-color 180ms ease, box-shadow 180ms ease,
+    background 180ms ease;
+}
+
+.lead-followup-form > input:not([type="checkbox"]):hover {
+  border-color: #cbc2ed;
+}
+
+.lead-followup-form > input:not([type="checkbox"]):focus {
+  background: #fff;
+  border-color: #927af0;
+  box-shadow: 0 0 0 4px #7357e81a;
+}
+
+.lead-followup-form > input::placeholder {
+  color: #a39db5;
+}
+
+/* Consent panel spans both form columns */
+.lead-followup-form .lead-consent {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 20px 0 16px;
+  padding: 15px 16px;
+  color: var(--ink);
+  background: #f8f6ff;
+  border: 1px solid #e7e0ff;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.lead-consent input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.lead-consent span {
+  display: grid;
+  gap: 4px;
+}
+
+.lead-consent strong {
+  color: #40365f;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.lead-consent small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.6;
+}
+
+/* Main save action */
+.lead-followup-form > button[type="submit"] {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 2px;
+  color: #fff;
+  background: linear-gradient(110deg, #8063ef, #694bd9);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  box-shadow: 0 5px 13px #7357e82b;
+  font-size: 13px;
+  font-weight: 750;
+  transition: transform 180ms ease, box-shadow 180ms ease,
+    filter 180ms ease;
+}
+
+.lead-followup-form > button[type="submit"]:hover:not(:disabled) {
+  filter: brightness(1.04);
+  box-shadow: 0 8px 18px #7357e833;
+  transform: translateY(-1px);
+}
+
+/* WhatsApp actions */
+.lead-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+  margin-top: 14px;
+}
+
+.lead-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 48px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1.5;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  transition: transform 180ms ease, background 180ms ease,
+    border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.lead-actions .lead-action-primary {
+  color: #fff;
+  background: #7357e8;
+  border: 1px solid #7357e8;
+}
+
+.lead-actions .lead-action-primary:hover:not(:disabled) {
+  background: #5c43cb;
+  box-shadow: 0 5px 14px #7357e82b;
+  transform: translateY(-1px);
+}
+
+.lead-actions .lead-action-secondary {
+  color: #5c43cb;
+  background: #f2efff;
+  border: 1px solid #ded5ff;
+}
+
+.lead-actions .lead-action-secondary:hover:not(:disabled) {
+  background: #e9e2ff;
+  border-color: #c9bbff;
+  transform: translateY(-1px);
+}
+
+.lead-actions button:focus-visible,
+.lead-followup-form button:focus-visible {
+  outline: 3px solid #b7a7ff;
+  outline-offset: 3px;
+}
+
+.lead-actions button:disabled,
+.lead-followup-form button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+/* Status and feedback */
+.lead-followup-card [role="status"] {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  color: #514477;
+  background: #f7f4ff;
+  border: 1px solid #e7e0ff;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+/* Tablets and mobile phones */
+@media (max-width: 640px) {
+  .lead-followup-card {
+    padding: 20px 16px;
+    border-radius: 15px;
+  }
+
+  .lead-followup-form {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+    margin-top: 18px;
+  }
+
+  .lead-followup-form > label:not(.lead-consent) {
+    margin-top: 13px;
+  }
+
+  .lead-followup-form .lead-consent,
+  .lead-followup-form > button[type="submit"] {
+    grid-column: 1;
+  }
+
+  .lead-actions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .lead-actions button {
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lead-followup-card *,
+  .lead-followup-card *::before,
+  .lead-followup-card *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

@@ -1,9 +1,5 @@
-
 import { useState } from "react";
-import {
-  createLeadFollowup,
-  sendWhatsAppMessage,
-} from "../services/api";
+import { createLeadFollowup, sendWhatsAppMessage } from "../services/api";
 
 function LeadForm({ auditId, onLeadSaved }) {
   const [leadName, setLeadName] = useState("");
@@ -17,15 +13,23 @@ function LeadForm({ auditId, onLeadSaved }) {
   const [postalCode, setPostalCode] = useState("");
 
   const [whatsappOptIn, setWhatsappOptIn] = useState(false);
+  const [savedLeadOptIn, setSavedLeadOptIn] = useState(false);
+  const [savedLeadPhone, setSavedLeadPhone] = useState("");
+  const [savedLeadName, setSavedLeadName] = useState("");
+  const [leadId, setLeadId] = useState(null);
+
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
-  const [leadId, setLeadId] = useState(null);
   const [sending, setSending] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setMessage("");
-    setLeadId(null);
+
+    if (!auditId) {
+      setMessage("Please select a website audit first.");
+      return;
+    }
 
     if (!whatsappOptIn) {
       setMessage("Please provide WhatsApp consent first.");
@@ -34,23 +38,35 @@ function LeadForm({ auditId, onLeadSaved }) {
 
     try {
       setLoading(true);
+      setLeadId(null);
+      setSavedLeadOptIn(false);
+      setSavedLeadPhone("");
+      setSavedLeadName("");
 
       const leadData = {
-        leadName,
-        phone,
-        email,
-        street,
-        city,
-        state,
-        country,
-        postalCode,
-        whatsappOptIn,
+        leadName: leadName.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+        street: street.trim(),
+        city: city.trim(),
+        state: state.trim().toUpperCase(),
+        country: country.trim().toUpperCase(),
+        postalCode: postalCode.trim(),
+        whatsappOptIn: true,
       };
 
       const response = await createLeadFollowup(auditId, leadData);
       const savedLeadId = response.data.leadId;
 
+      if (!savedLeadId) {
+        throw new Error("The server did not return a lead ID.");
+      }
+
       setLeadId(savedLeadId);
+      setSavedLeadPhone(leadData.phone);
+      setSavedLeadName(leadData.leadName);
+      setSavedLeadOptIn(true);
+
       setMessage(response.data.message || "Lead details saved successfully.");
 
       if (onLeadSaved) {
@@ -72,7 +88,8 @@ function LeadForm({ auditId, onLeadSaved }) {
     } catch (error) {
       setMessage(
         error.response?.data?.message ||
-          "Unable to save lead details."
+          error.message ||
+          "Unable to save lead details.",
       );
     } finally {
       setLoading(false);
@@ -80,8 +97,8 @@ function LeadForm({ auditId, onLeadSaved }) {
   };
 
   const handleSendWhatsApp = async () => {
-    if (!auditId || !leadId) {
-      setMessage("Save a lead before starting the WhatsApp follow-up.");
+    if (!auditId || !leadId || !savedLeadOptIn) {
+      setMessage("Save a lead with WhatsApp consent first.");
       return;
     }
 
@@ -93,16 +110,35 @@ function LeadForm({ auditId, onLeadSaved }) {
 
       setMessage(
         response.data.message ||
-          `WhatsApp attempt status: ${response.data.status || "processed"}.`
+          `WhatsApp attempt status: ${response.data.status || "processed"}.`,
       );
     } catch (error) {
       setMessage(
         error.response?.data?.message ||
-          "Unable to process the WhatsApp attempt."
+          "Unable to process the WhatsApp attempt.",
       );
     } finally {
       setSending(false);
     }
+  };
+
+  const handleOpenWhatsApp = () => {
+    if (!leadId || !savedLeadOptIn || !savedLeadPhone) {
+      setMessage("Save a lead with WhatsApp consent first.");
+      return;
+    }
+
+    const recipient = savedLeadPhone.replace(/\D/g, "");
+
+    if (recipient.length < 8 || recipient.length > 15) {
+      setMessage("Enter a valid phone number with its country code.");
+      return;
+    }
+
+    const text = `Hello ${savedLeadName || "there"}! Following up on your website audit.`;
+    const url = `https://wa.me/${recipient}?text=${encodeURIComponent(text)}`;
+
+    window.open(url, "_blank", "noopener,noreferrer");
   };
 
   return (
@@ -127,6 +163,7 @@ function LeadForm({ auditId, onLeadSaved }) {
           type="tel"
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
+          placeholder="Include country code, e.g. 919876543210"
           required
         />
 
@@ -175,7 +212,7 @@ function LeadForm({ auditId, onLeadSaved }) {
           maxLength={2}
           value={country}
           onChange={(e) => setCountry(e.target.value.toUpperCase())}
-          placeholder="e.g. QA"
+          placeholder="e.g. IN"
           required
         />
 
@@ -193,6 +230,7 @@ function LeadForm({ auditId, onLeadSaved }) {
             type="checkbox"
             checked={whatsappOptIn}
             onChange={(e) => setWhatsappOptIn(e.target.checked)}
+            required
           />
           I explicitly agree to receive a WhatsApp follow-up for this audit.
         </label>
@@ -200,17 +238,29 @@ function LeadForm({ auditId, onLeadSaved }) {
         <button type="submit" disabled={loading || sending}>
           {loading ? "Saving..." : "Save Lead Details"}
         </button>
+      </form>
 
-        {leadId && (
+      {leadId && (
+        <div className="lead-actions">
           <button
             type="button"
+            className="lead-action-button"
             onClick={handleSendWhatsApp}
-            disabled={sending || loading}
+            disabled={sending || loading || !savedLeadOptIn}
           >
-            {sending ? "Processing..." : "Send WhatsApp Follow-up"}
+            {sending ? "Processing..." : "Send via Cloud API / Mock"}
           </button>
-        )}
-      </form>
+
+          <button
+            type="button"
+            className="lead-action-button lead-action-secondary"
+            onClick={handleOpenWhatsApp}
+            disabled={sending || loading || !savedLeadOptIn}
+          >
+            Open WhatsApp with Message
+          </button>
+        </div>
+      )}
 
       {message && <p role="status">{message}</p>}
     </div>
