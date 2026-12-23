@@ -47,7 +47,7 @@ export const createLeadFollowup = (auditId, leadData) => {
   return API.post(`/audits/${auditId}/lead`, leadData);
 };
 
-export const sendMockWhatsApp = (auditId, leadId) => {
+export const sendWhatsAppMessage = (auditId, leadId) => {
   return API.post(`/audits/${auditId}/lead/${leadId}/send-whatsapp`);
 };
 

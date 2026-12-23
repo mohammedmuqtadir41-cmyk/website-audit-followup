@@ -1,12 +1,15 @@
+
 import { useState } from "react";
-import { createLeadFollowup, sendMockWhatsApp } from "../services/api";
+import {
+  createLeadFollowup,
+  sendWhatsAppMessage,
+} from "../services/api";
 
 function LeadForm({ auditId, onLeadSaved }) {
   const [leadName, setLeadName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
 
-  // Customer address
   const [street, setStreet] = useState("");
   const [city, setCity] = useState("");
   const [state, setState] = useState("");
@@ -16,13 +19,13 @@ function LeadForm({ auditId, onLeadSaved }) {
   const [whatsappOptIn, setWhatsappOptIn] = useState(false);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
-
   const [leadId, setLeadId] = useState(null);
   const [sending, setSending] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setMessage("");
+    setLeadId(null);
 
     if (!whatsappOptIn) {
       setMessage("Please provide WhatsApp consent first.");
@@ -45,14 +48,17 @@ function LeadForm({ auditId, onLeadSaved }) {
       };
 
       const response = await createLeadFollowup(auditId, leadData);
+      const savedLeadId = response.data.leadId;
 
-      setMessage(response.data.message);
-      setLeadId(response.data.leadId);
+      setLeadId(savedLeadId);
+      setMessage(response.data.message || "Lead details saved successfully.");
 
-      onLeadSaved({
-        leadId: response.data.leadId,
-        ...leadData,
-      });
+      if (onLeadSaved) {
+        onLeadSaved({
+          leadId: savedLeadId,
+          ...leadData,
+        });
+      }
 
       setLeadName("");
       setPhone("");
@@ -65,7 +71,8 @@ function LeadForm({ auditId, onLeadSaved }) {
       setWhatsappOptIn(false);
     } catch (error) {
       setMessage(
-        error.response?.data?.message || "Unable to save lead details.",
+        error.response?.data?.message ||
+          "Unable to save lead details."
       );
     } finally {
       setLoading(false);
@@ -73,16 +80,25 @@ function LeadForm({ auditId, onLeadSaved }) {
   };
 
   const handleSendWhatsApp = async () => {
+    if (!auditId || !leadId) {
+      setMessage("Save a lead before starting the WhatsApp follow-up.");
+      return;
+    }
+
     try {
       setSending(true);
       setMessage("");
 
-      const response = await sendMockWhatsApp(auditId, leadId);
+      const response = await sendWhatsAppMessage(auditId, leadId);
 
-      setMessage(response.data.message);
+      setMessage(
+        response.data.message ||
+          `WhatsApp attempt status: ${response.data.status || "processed"}.`
+      );
     } catch (error) {
       setMessage(
-        error.response?.data?.message || "Unable to process WhatsApp attempt.",
+        error.response?.data?.message ||
+          "Unable to process the WhatsApp attempt."
       );
     } finally {
       setSending(false);
@@ -96,68 +112,76 @@ function LeadForm({ auditId, onLeadSaved }) {
       <p>Save fictional lead details for this website audit.</p>
 
       <form onSubmit={handleSubmit}>
-        <label>Lead Name</label>
+        <label htmlFor="leadName">Lead Name</label>
         <input
+          id="leadName"
           type="text"
           value={leadName}
           onChange={(e) => setLeadName(e.target.value)}
           required
         />
 
-        <label>Test Phone Number</label>
+        <label htmlFor="phone">Test Phone Number</label>
         <input
+          id="phone"
           type="tel"
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
           required
         />
 
-        <label>Email Address</label>
+        <label htmlFor="email">Email Address</label>
         <input
+          id="email"
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
         />
 
-        <label>Street Address</label>
+        <label htmlFor="street">Street Address</label>
         <input
+          id="street"
           type="text"
           value={street}
           onChange={(e) => setStreet(e.target.value)}
           required
         />
 
-        <label>City</label>
+        <label htmlFor="city">City</label>
         <input
+          id="city"
           type="text"
           value={city}
           onChange={(e) => setCity(e.target.value)}
           required
         />
 
-        <label>State (2-letter code)</label>
+        <label htmlFor="state">State (2-letter code)</label>
         <input
+          id="state"
           type="text"
-          maxLength="2"
+          maxLength={2}
           value={state}
           onChange={(e) => setState(e.target.value.toUpperCase())}
           placeholder="e.g. TS"
           required
         />
 
-        <label>Country (2-letter code)</label>
+        <label htmlFor="country">Country (2-letter code)</label>
         <input
+          id="country"
           type="text"
-          maxLength="2"
+          maxLength={2}
           value={country}
           onChange={(e) => setCountry(e.target.value.toUpperCase())}
           placeholder="e.g. QA"
           required
         />
 
-        <label>Postal Code</label>
+        <label htmlFor="postalCode">Postal Code</label>
         <input
+          id="postalCode"
           type="text"
           value={postalCode}
           onChange={(e) => setPostalCode(e.target.value)}
@@ -173,18 +197,22 @@ function LeadForm({ auditId, onLeadSaved }) {
           I explicitly agree to receive a WhatsApp follow-up for this audit.
         </label>
 
-        <button type="submit" disabled={loading}>
+        <button type="submit" disabled={loading || sending}>
           {loading ? "Saving..." : "Save Lead Details"}
         </button>
 
         {leadId && (
-          <button type="button" onClick={handleSendWhatsApp} disabled={sending}>
+          <button
+            type="button"
+            onClick={handleSendWhatsApp}
+            disabled={sending || loading}
+          >
             {sending ? "Processing..." : "Send WhatsApp Follow-up"}
           </button>
         )}
       </form>
 
-      {message && <p>{message}</p>}
+      {message && <p role="status">{message}</p>}
     </div>
   );
 }

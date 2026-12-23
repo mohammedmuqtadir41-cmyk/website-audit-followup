@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import {
   LayoutDashboard,
@@ -24,6 +23,7 @@ import { getAudits, getAuditById } from "./services/api";
 
 import "./App.css";
 
+
 function App() {
   const [audits, setAudits] = useState([]);
   const [selectedAudit, setSelectedAudit] = useState(null);
@@ -31,6 +31,34 @@ function App() {
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  // Load history on initial mount without calling a state-updating
+  // function directly inside the effect.
+  useEffect(() => {
+    let cancelled = false;
+
+    getAudits()
+      .then((response) => {
+        if (!cancelled) {
+          setAudits(Array.isArray(response.data) ? response.data : []);
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          console.error("History error:", error.message);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadingHistory(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Refresh history when requested by the user or after an audit.
   const loadHistory = async () => {
     setRefreshing(true);
 
@@ -45,36 +73,33 @@ function App() {
     }
   };
 
-  useEffect(() => {
-    loadHistory();
-  }, []);
+  const handleRefresh = async () => {
+    await loadHistory();
+  };
 
+  const handleAuditComplete = async (audit) => {
+    await loadHistory();
 
-const handleAuditComplete = async (audit) => {
-  await loadHistory();
+    const seoData = audit?.data?.data ?? audit?.data ?? audit;
 
-  // Support both the API response and the nested SEO data.
-  const seoData = audit?.data?.data ?? audit?.data ?? audit;
+    const auditId =
+      audit?.auditId ??
+      audit?.data?.auditId ??
+      seoData?.auditId ??
+      seoData?.id;
 
-  const auditId =
-    audit?.auditId ??
-    audit?.data?.auditId ??
-    seoData?.auditId ??
-    seoData?.id;
+    setSelectedAudit({
+      ...seoData,
+      id: auditId,
+      auditId,
+    });
 
-  setSelectedAudit({
-    ...seoData,
-    id: auditId,
-    auditId,
-  });
-
-  setTimeout(() => {
-    document
-      .getElementById("audit-results")
-      ?.scrollIntoView({ behavior: "smooth" });
-  }, 100);
-};
-
+    setTimeout(() => {
+      document
+        .getElementById("audit-results")
+        ?.scrollIntoView({ behavior: "smooth" });
+    }, 100);
+  };
 
   const handleSelectAudit = async (id) => {
     try {
@@ -92,6 +117,7 @@ const handleAuditComplete = async (audit) => {
       console.error("Unable to load audit:", error);
     }
   };
+
 
   const navigation = [
     { label: "Overview", icon: LayoutDashboard, href: "#dashboard" },
@@ -154,20 +180,17 @@ const handleAuditComplete = async (audit) => {
             </div>
             <h1>Website intelligence</h1>
             <p>
-              Audit websites, understand the results, and manage lead
-              follow-ups in one place.
+              Audit websites, understand the results, and manage lead follow-ups
+              in one place.
             </p>
           </div>
 
           <button
             className="refresh-button"
-            onClick={loadHistory}
+            onClick={handleRefresh}
             disabled={refreshing}
           >
-            <RefreshCw
-              size={16}
-              className={refreshing ? "spin-icon" : ""}
-            />
+            <RefreshCw size={16} className={refreshing ? "spin-icon" : ""} />
             {refreshing ? "Refreshing..." : "Refresh data"}
           </button>
         </header>
@@ -224,7 +247,9 @@ const handleAuditComplete = async (audit) => {
             </div>
           </div>
           {selectedAudit ? (
-            <ActivityDashboard auditId={selectedAudit.id || selectedAudit.auditId} />
+            <ActivityDashboard
+              auditId={selectedAudit.id || selectedAudit.auditId}
+            />
           ) : (
             <div className="empty-state">
               <Activity size={25} />
@@ -243,6 +268,7 @@ const handleAuditComplete = async (audit) => {
           </div>
           {selectedAudit ? (
             <PaymentSection
+              key={`${selectedAudit.id || selectedAudit.auditId}-${savedLead?.leadId || ""}`}
               auditId={selectedAudit.id || selectedAudit.auditId}
               lead={savedLead}
             />

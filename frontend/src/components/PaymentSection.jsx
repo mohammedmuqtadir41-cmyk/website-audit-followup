@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+
+import { useState } from "react";
 import { createPayment, simulatePaymentEvent } from "../services/api";
 
 function PaymentSection({ auditId, lead }) {
@@ -6,14 +7,14 @@ function PaymentSection({ auditId, lead }) {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
 
-  useEffect(() => {
-    setPayment(null);
-    setMessage("");
-  }, [auditId, lead?.leadId]);
-
   const handleCreatePayment = async () => {
     if (!auditId) {
       setMessage("Please select a valid website audit first.");
+      return;
+    }
+
+    if (!lead?.leadId) {
+      setMessage("Please register lead details before creating a payment.");
       return;
     }
 
@@ -21,32 +22,32 @@ function PaymentSection({ auditId, lead }) {
       setLoading(true);
       setMessage("");
 
-      if (!lead?.leadId) {
-        setMessage("Please register lead details before creating a payment.");
-        return;
-      }
-
       const response = await createPayment(auditId, lead.leadId);
 
       setPayment(response.data);
-      setMessage(response.data.message);
+      setMessage(response.data.message || "Payment created successfully.");
     } catch (error) {
-      setMessage(error.response?.data?.message || "Unable to create payment.");
+      setMessage(
+        error.response?.data?.message || "Unable to create payment."
+      );
     } finally {
       setLoading(false);
     }
   };
 
   const handlePaymentEvent = async (status) => {
+    if (!payment?.paymentId || loading) return;
+
     try {
       setLoading(true);
+      setMessage("");
 
       const eventId = crypto.randomUUID();
 
       const response = await simulatePaymentEvent(
         payment.paymentId,
         eventId,
-        status,
+        status
       );
 
       if (response.data.result === "updated") {
@@ -56,9 +57,11 @@ function PaymentSection({ auditId, lead }) {
         }));
       }
 
-      setMessage(response.data.message);
+      setMessage(response.data.message || "Payment event processed.");
     } catch (error) {
-      setMessage(error.response?.data?.message || "Unable to update payment.");
+      setMessage(
+        error.response?.data?.message || "Unable to update payment."
+      );
     } finally {
       setLoading(false);
     }
@@ -82,6 +85,7 @@ function PaymentSection({ auditId, lead }) {
 
       {!payment && (
         <button
+          type="button"
           onClick={handleCreatePayment}
           disabled={loading || !lead?.leadId}
         >
@@ -97,25 +101,32 @@ function PaymentSection({ auditId, lead }) {
             Amount: {payment.amount} {payment.currency}
           </p>
 
-          <p>Payment Mode: {payment.mode?.toUpperCase() || "MOCK"}</p>
+          <p>
+            Payment Mode: {(payment.mode || "mock").toUpperCase()}
+          </p>
 
           {payment.mode === "skipcash" && payment.checkoutUrl && (
-            <a
-              href={payment.checkoutUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <button type="button">Continue to SkipCash Checkout</button>
-            </a>
+            <p>
+              <a
+                href={payment.checkoutUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Continue to SkipCash Checkout
+              </a>
+            </p>
           )}
 
-          <p>Payment Status: {payment.status.toUpperCase()}</p>
+          <p>
+            Payment Status: {(payment.status || "pending").toUpperCase()}
+          </p>
 
-          {payment.status === "pending" && payment.mode === "mock" && (
-            <>
-              <p>Simulate a payment result for testing:</p>
+          {payment.mode === "mock" && payment.status === "pending" && (
+            <div>
+              <p>Mock mode: simulate a payment result for testing only.</p>
 
               <button
+                type="button"
                 onClick={() => handlePaymentEvent("paid")}
                 disabled={loading}
               >
@@ -123,20 +134,24 @@ function PaymentSection({ auditId, lead }) {
               </button>
 
               <button
+                type="button"
                 onClick={() => handlePaymentEvent("failed")}
                 disabled={loading}
               >
                 Simulate Failed Payment
               </button>
-            </>
+            </div>
           )}
         </div>
       )}
 
-      {message && <p>{message}</p>}
+      {message && <p role="status">{message}</p>}
 
       <p>
-        <small>Demonstration only. No real payment is processed.</small>
+        <small>
+          Demonstration only. Mock results are simulated and do not represent
+          a real payment or verified provider confirmation.
+        </small>
       </p>
     </div>
   );
