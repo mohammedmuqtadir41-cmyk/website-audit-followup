@@ -1,209 +1,182 @@
-Website Audit & Lead Follow-up
+# Website Audit & Lead Follow-up
 
-A full-stack web application that audits website metadata, stores audit history, manages fictional leads, generates WhatsApp follow-up attempts, simulates payments and creates outreach drafts.
+A local-first interview prototype that inspects basic website metadata, stores audit history in SQLite, records fictional lead consent, demonstrates WhatsApp follow-up, simulates fixed-price payment state, and creates outreach drafts.
 
-1. Project Overview
+## Status at a glance
 
-The application allows users to:
+- **Website metadata audit:** implemented; URL fetching uses DNS validation, pinned connection lookup, manual redirect validation, a 10-second timeout, and a 1 MiB HTML limit. Public-site checks still need a live manual run in your environment.
+- **SQLite persistence/history:** implemented. Local database is durable across restarts.
+- **WhatsApp:** `mock` is the safe default and never sends messages. `cloud` code uses the official Graph API template request but is restricted to `WHATSAPP_TEST_RECIPIENT`. Live sending and webhook delivery have not been verified without organizer credentials.
+- **SkipCash:** mock mode is the safe default. A sandbox adapter and webhook verification are present, but the available documentation is inconsistent: the legacy official v1.4 manual specifies HMAC-SHA256/Base64 signatures and a webhook key, while the current generated API docs describe an API key in `Authorization`. Confirm which contract your organizer's sandbox account uses before enabling live mode. No live payment was made or verified.
+- **Tests/CI:** local commands are documented below. CI configuration exists; remote GitHub Actions status is not asserted here.
 
-- Submit a website URL for a basic metadata audit.
-- Extract the page title, meta description, canonical URL, first H1, Open Graph title and description.
-- Save audit results in an SQLite database.
-- View previous website audits.
-- Save fictional lead details and record WhatsApp consent.
-- Demonstrate WhatsApp follow-up using mock mode.
-- Create extended audit payment records using mock payment mode.
-- Simulate successful and failed payment results.
-- View audit, lead, WhatsApp and payment activity.
-- Generate LinkedIn and WhatsApp outreach drafts.
+This is a basic metadata inspection, not a full SEO, security, performance, or ranking audit.
 
-2. Technology Stack
+## Requirements gap review
 
-Frontend
+| Requirement | Current state | Verification / remaining gap |
+|---|---|---|
+| Metadata audit and missing fields | Implemented, not yet runtime-verified | Controlled HTML extraction test added; live public-site request needs local run. |
+| SSRF controls and redirect checks | Implemented, not yet runtime-verified | Rejects local/IP destinations, validates DNS and pins connection per hop; egress firewall would further harden it. |
+| SQLite history and seed data | Implemented | Database migrations are additive; run `npm run seed` for fictional data. |
+| Explicit WhatsApp opt-in and mock attempts | Implemented, tests added | Live Meta send/webhook delivery not verified without organizer test credentials. |
+| SkipCash payment and repeated-event handling | Mock flow implemented, live adapter unverified | Current generated docs and legacy manual differ on Authorization; organizer must confirm applicable contract. |
+| Activity and outreach drafts | Implemented | Inspect from UI; drafts are never sent automatically. |
+| Automated tests and CI workflow | Implemented, execution blocked in this environment | Dependency installation timed out and registry packages were not available locally, so Jest could not be executed here. CI has not been remotely verified. |
 
-- React.js
-- Vite
-- Axios
-- CSS
 
-Backend
+## Requirements
 
-- Node.js
-- Express.js
-- Axios
-- Cheerio
-
-Database
-
-- SQLite
-- better-sqlite3
-
-Testing and CI
-
-- Jest
-- Supertest
-- GitHub Actions
-
-3. Project Structure
-
-website-audit-followup/
-│
-├── backend/
-│ ├── src/
-│ │ ├── config/
-│ │ ├── controllers/
-│ │ ├── routes/
-│ │ ├── services/
-│ │ └── server.js
-│ │
-│ ├── tests/
-│ │ └── api.test.js
-│ │
-│ ├── data/
-│ ├── package.json
-│ └── .gitignore
-│
-├── frontend/
-│ ├── src/
-│ │ ├── components/
-│ │ ├── services/
-│ │ ├── App.jsx
-│ │ └── App.css
-│ │
-│ └── package.json
-│
-├── .github/
-│ └── workflows/
-│ └── ci.yml
-│
-└── README.md
-
-4. Requirements
-
-Install the following:
-
-- Node.js 22 or compatible version
+- Node.js 22.x (CI uses Node 22)
 - npm
-- Git
-- Visual Studio Code (recommended)
+- Windows PowerShell, macOS, or Linux
 
-5. Installation
+## Setup on Windows PowerShell
 
-Clone the repository:
+Open two terminals from the repository root.
 
-git clone https://github.com/rahman1-dev/website-audit-followup.git
-cd website-audit-followup
+### 1. Backend
 
-Backend setup
-
+```powershell
 cd backend
-npm install
-
-Start the backend:
-
+Copy-Item .env.example .env
+npm ci
+npm run seed
 npm run dev
+```
 
-Backend URL:
+The API starts at `http://localhost:5000`. The default integrations are both mock mode. The SQLite database defaults to `backend/data/website-audit.db`.
 
-http://localhost:5000
+To start without seed records, omit `npm run seed`. The seed script is idempotent and creates one fictional demo audit and lead only once.
 
-Frontend setup
+### 2. Frontend
 
-Open another terminal:
-
+```powershell
 cd frontend
-npm install
+Copy-Item .env.example .env
+npm ci
 npm run dev
+```
 
-Frontend URL:
+Open the Vite URL shown in the terminal, usually `http://localhost:5173`. The frontend uses `/api` and Vite proxies it to `http://localhost:5000`. For another backend URL, set `VITE_DEV_API_TARGET` in `frontend/.env`; for a deployed API set `VITE_API_BASE_URL` to the API base URL including `/api`.
 
-http://localhost:5173
+### 3. Run tests and build
 
-6. Database
-
-The application uses SQLite to store audit and related application records.
-
-The database file is created automatically when the backend starts.
-
-Database location:
-
-backend/data/website-audit.db
-
-The database is excluded from Git to avoid uploading local test records.
-
-7. API Endpoints
-
-Method| Endpoint| Purpose
-POST| "/api/audits"| Create website audit
-GET| "/api/audits"| Get audit history
-GET| "/api/audits/:id"| Get audit details
-GET| "/api/audits/:auditId/activity"| Get activity history
-GET| "/api/audits/:auditId/outreach"| Generate outreach drafts
-POST| "/api/audits/:auditId/lead"| Save lead information
-POST| "/api/audits/:auditId/payment"| Create payment record
-
-Additional payment and WhatsApp routes are implemented in their respective route files.
-
-8. Running Automated Tests
-
-Navigate to the backend folder:
-
+```powershell
 cd backend
-
-Run:
-
 npm test
+```
 
-The Jest and Supertest test suite checks:
+In another terminal:
 
-- Invalid audit ID handling.
-- WhatsApp consent validation.
-- Lead creation.
-- Outreach draft generation.
-- Duplicate payment event handling.
+```powershell
+cd frontend
+npm run lint
+npm run build
+```
 
-9. Continuous Integration
+The backend test suite uses an isolated temporary SQLite database when it starts. It mocks the HTTP response for metadata extraction and does not intentionally contact public sites or provider APIs.
 
-GitHub Actions automatically runs the backend tests when code is pushed or a pull request is created against the configured branches.
+## Environment variables
 
-Workflow file:
+Copy the example files, then edit only what your test setup needs. **Never commit `.env` files or real credentials.**
 
-.github/workflows/ci.yml
+### Backend (`backend/.env`)
 
-10. Integration Modes and Limitations
+| Variable | Purpose |
+|---|---|
+| `NODE_ENV` | Runtime environment (`development` or `test`). |
+| `PORT` | Express port, defaults to `5000`. |
+| `FRONTEND_URL` | Optional comma-separated CORS origins. |
+| `DATABASE_PATH` | Optional absolute SQLite path; blank uses `backend/data/website-audit.db`. |
+| `WHATSAPP_MODE` | `mock` or `cloud`; use `mock` unless the organizer approves a test recipient. |
+| `WHATSAPP_ACCESS_TOKEN` | Server-only Meta access token. |
+| `WHATSAPP_PHONE_NUMBER_ID` | Meta test phone-number ID. |
+| `WHATSAPP_API_VERSION` | Graph API version, e.g. `v23.0`; confirm supported version in Meta dashboard. |
+| `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | Random value configured in Meta webhook setup. |
+| `WHATSAPP_APP_SECRET` | Meta app secret used to verify webhook signatures. |
+| `WHATSAPP_TEST_RECIPIENT` | Organizer-approved test phone in international format. Cloud sends are restricted to this number. |
+| `SKIPCASH_MODE` | `mock` or `skipcash`; keep `mock` unless sandbox contract and credentials are confirmed. |
+| `SKIPCASH_SANDBOX_URL` | Sandbox API base URL from the organizer/provider. |
+| `SKIPCASH_KEY_ID` | SkipCash sandbox key ID. |
+| `SKIPCASH_SECRET_KEY` | SkipCash key secret, server-only. |
+| `SKIPCASH_WEBHOOK_KEY` | SkipCash webhook signing key, server-only. |
+| `SKIPCASH_CLIENT_ID` | SkipCash client ID for payment status lookup if required by the account's API contract. |
+| `SKIPCASH_AMOUNT` | Fixed demo amount, defaults to `49.00`. |
+| `SKIPCASH_CURRENCY` | Display currency, defaults to `QAR` as used by the legacy manual. |
+| `SKIPCASH_CALLBACK_URL` | Public HTTPS webhook URL configured with SkipCash. |
+| `SKIPCASH_RETURN_URL` | Browser return URL; never trusted as proof of payment. |
 
-WhatsApp: Mock mode is used for demonstration. No real WhatsApp message is sent. A real integration requires an approved Meta WhatsApp Cloud API setup, credentials and an approved message template.
+### Frontend (`frontend/.env`)
 
-Payments: Mock payment mode is used for demonstration. No real payment is processed. A real SkipCash integration requires sandbox or approved provider credentials, the documented checkout flow and verified payment notifications.
+- `VITE_API_BASE_URL`: optional deployed API base URL, including `/api`. Blank uses relative `/api`.
+- `VITE_DEV_API_TARGET`: optional local Vite proxy target, defaults to `http://localhost:5000`.
 
-Website auditing: The current audit performs basic metadata inspection. It is not a complete SEO, security or performance audit.
+## Manual acceptance walkthrough
 
-11. Security Considerations
+1. Submit a public HTTP(S) page. Review the submitted URL, final URL, HTTP status and metadata. Missing metadata should be shown as unavailable by the UI.
+2. Try `http://localhost`, `http://127.0.0.1`, a private IP, or a URL containing credentials. The server should reject it. Do not test against internal networks you do not own.
+3. Restart the backend and check audit history. Records should persist.
+4. Create a clearly fictional lead and explicitly tick WhatsApp consent. A lead without consent must be rejected.
+5. Trigger a WhatsApp follow-up manually. In mock mode the result must say simulated and no message is sent. Do not switch to cloud mode until the recipient and credentials are organizer-approved.
+6. Create the fixed-price extended audit. Mock mode creates a pending simulated payment. Use the mock buttons to simulate paid/failed and retry the same event ID to confirm duplicates are ignored.
+7. Review the activity dashboard for audit, consent, message and payment states.
+8. Generate outreach drafts. Each draft identifies its audience, call to action and one measurable metric. Draft generation does not send messages.
 
-- API credentials must remain on the backend.
-- Environment files and database files must not be committed.
-- Website URLs must be validated before server-side fetching.
-- Private and local network destinations should be rejected.
-- Payment status must be verified server-side.
-- Only fictional lead data and test recipients should be used for demonstrations.
+## API overview
 
-12. Current Project Status
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `POST` | `/api/audits` | Audit and persist a URL. Body: `{"url":"https://example.com"}` |
+| `GET` | `/api/audits` | Audit history |
+| `GET` | `/api/audits/:id` | Audit details |
+| `POST` | `/api/audits/:auditId/lead` | Create lead and record explicit opt-in |
+| `POST` | `/api/audits/:auditId/lead/:leadId/send-whatsapp` | Manually create a mock/cloud send attempt |
+| `POST` | `/api/audits/:auditId/payment` | Create extended-audit payment |
+| `POST` | `/api/audits/payment/:paymentId/mock-event` | Test-only mock payment status event |
+| `POST` | `/api/audits/skipcash/webhook` | SkipCash webhook (only when real mode is configured) |
+| `GET` | `/api/audits/:auditId/activity` | Audit/lead/message/payment activity |
+| `GET` | `/api/audits/:auditId/outreach` | LinkedIn and WhatsApp drafts |
+| `GET/POST` | `/api/audits/webhook` | Meta webhook verification/status callback |
 
-- Website metadata auditing: Implemented
-- SQLite audit storage: Implemented
-- Audit history: Implemented
-- Lead management and consent: Implemented
-- WhatsApp mock workflow: Implemented
-- Payment mock workflow: Implemented
-- Activity dashboard: Implemented
-- Outreach draft generation: Implemented
-- Automated backend tests: Implemented
-- GitHub Actions CI: Implemented
+Lead request example (fictional data only):
 
-13. Demo and Testing
+```json
+{
+  "leadName": "Alex Example",
+  "phone": "+10000000000",
+  "email": "alex@example.test",
+  "street": "123 Example Street",
+  "city": "Doha",
+  "state": "QA",
+  "country": "QA",
+  "postalCode": "00000",
+  "whatsappOptIn": true
+}
+```
 
-Use fictional lead information and mock integrations during the demonstration.
+The current lead endpoint requires the extended customer address fields for compatibility with the existing SkipCash checkout form. They are fictional in local demos. Do not submit real customer details in this prototype.
 
-Show the website audit, saved history, lead consent, mock WhatsApp attempt, simulated payment, activity dashboard, outreach drafts and successful GitHub Actions test run.
+## Provider setup and blockers
 
-No real customer messages or payments are required.
+### WhatsApp Cloud API
+
+Use the official [Meta WhatsApp Cloud API documentation](https://developers.facebook.com/docs/whatsapp/cloud-api/) and organizer-provided test setup. Required values are an access token, phone-number ID, supported Graph API version, app secret, webhook verify token and the approved test recipient. The current service uses the approved `hello_world` template in `en_US`. Configure the webhook at `/api/audits/webhook`, subscribe to message status notifications, and use HTTPS for a deployed callback. Provider acceptance means accepted by Meta, not delivered; delivery/read/failure status comes from webhooks. Live sending has not been verified here.
+
+### SkipCash
+
+Use the [current SkipCash API docs](https://skmtc.dev/skipcash/apis/skipcash-api/docs/api/v1/payments/post) and the [official legacy integration manual](https://skipcash.app/assets/doc/SkipCashIntegrationManual.pdf). The current generated API docs say `Authorization` uses an API key; the legacy manual specifies HMAC-SHA256/Base64 signing and a webhook key. Those contracts differ, so ask the organizer to confirm which applies to the provided sandbox account. Do not enter production credentials. In the legacy manual, sandbox configuration includes a sandbox URL, key ID, key secret, client ID and webhook key; webhook status values include `2` for paid and `3/4/5` for canceled/failed/rejected. The app never treats a browser return as payment proof. Real sandbox payment creation and status verification remain unverified until the organizer's applicable API contract and credentials are available.
+
+## Security and known limitations
+
+- SSRF protection rejects IP-literal destinations and local/private/link-local/non-public DNS results, pins the connection to a validated IP, and revalidates each redirect. DNS and network policy varies across environments; this is prototype-grade defense, not a substitute for a hardened outbound proxy/egress firewall.
+- The application has no user authentication or authorization. Do not expose it publicly with personal data or live payment credentials.
+- Rate limiting and abuse controls are not implemented.
+- HTTP 4xx/5xx HTML pages may still be inspected and their status is recorded; non-HTML pages are rejected.
+- Mock payment status simulation is intentionally unauthenticated for local demonstrations. Keep the app local and mock mode enabled.
+- The generated outreach drafts are not sent automatically.
+- Remote CI and live provider integration were not verified as part of this handover.
+
+## CI
+
+`.github/workflows/ci.yml` runs backend tests on pushes and pull requests to `main`/`master`. To reproduce locally, run `cd backend; npm ci; npm test`. The existence of the workflow does not imply that a remote GitHub Actions run passed.

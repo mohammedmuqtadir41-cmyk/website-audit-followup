@@ -4,13 +4,15 @@ const fs = require("fs");
 
 // Create data folder if it doesn't exist
 
+const configuredPath = process.env.DATABASE_PATH;
 const dataDirectory = process.env.VERCEL
   ? "/tmp"
   : path.join(__dirname, "../../data");
 
 fs.mkdirSync(dataDirectory, { recursive: true });
 
-const dbPath = path.join(dataDirectory, "website-audit.db");
+const dbPath = configuredPath ? path.resolve(configuredPath) : path.join(dataDirectory, "website-audit.db");
+fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 
 
 const db = new Database(dbPath);
@@ -57,6 +59,7 @@ db.exec(`
     mode TEXT NOT NULL,
     status TEXT NOT NULL,
     provider_message_id TEXT,
+    error_category TEXT,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (lead_id) REFERENCES lead_followups(id)
   );
@@ -107,6 +110,9 @@ for (const [column, type] of Object.entries(leadColumns)) {
   }
 }
 
+const attemptColumns = db.prepare("PRAGMA table_info(whatsapp_attempts)").all().map((column) => column.name);
+if (!attemptColumns.includes("error_category")) db.exec("ALTER TABLE whatsapp_attempts ADD COLUMN error_category TEXT");
+
 // ADD THIS NEW SECTION
 const paymentColumns = {
   skipcash_payment_id: "TEXT",
@@ -124,6 +130,6 @@ for (const [column, type] of Object.entries(paymentColumns)) {
   }
 }
 
-console.log("SQLite database connected successfully!");
+// Keep startup logs free of database paths and user data.
 
 module.exports = db;

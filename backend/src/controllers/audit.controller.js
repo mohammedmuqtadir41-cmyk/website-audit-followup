@@ -1,13 +1,4 @@
-const dbModule = require("../config/database");
-
-const db = dbModule.default ?? dbModule;
-
-console.log("Database diagnostic:", {
-  type: typeof db,
-  constructor: db?.constructor?.name,
-  hasPrepare: typeof db?.prepare === "function",
-  keys: Object.keys(db || {}),
-});
+const db = require("../config/database");
 
 const { auditWebsite } = require("../services/website.service");
 
@@ -80,12 +71,18 @@ async function createAudit(req, res) {
       data: result,
     });
   } catch (error) {
-    console.error("Create audit error:", error.message);
+    console.error("Create audit request failed");
 
-    res.status(400).json({
-      success: false,
-      message: "Unable to complete website audit",
-    });
+    const safeClientErrors = [
+      "Enter a valid HTTP or HTTPS website URL", "Invalid URL", "Only HTTP and HTTPS URLs are allowed",
+      "URLs containing credentials are not allowed", "Local or internal website addresses are not allowed",
+      "IP-address URLs are not allowed. Enter a public website hostname instead.", "Private or unsafe website destination blocked",
+      "Website hostname could not be resolved", "The URL did not return an HTML page", "Website request timed out",
+      "Could not connect to the website", "Website exceeded the redirect limit", "Website HTML exceeded the 1 MB response limit",
+      "Website redirect did not include a destination", "Website returned an invalid redirect URL"
+    ];
+    const message = safeClientErrors.includes(error.message) ? error.message : "Unable to complete website audit. Check the URL and try again.";
+    res.status(422).json({ success: false, message });
   }
 }
 

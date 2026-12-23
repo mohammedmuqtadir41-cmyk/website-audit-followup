@@ -1,156 +1,132 @@
 const axios = require("axios");
 const cheerio = require("cheerio");
-const dns = require("dns");
+const dns = require("node:dns");
+const http = require("node:http");
+const https = require("node:https");
 const ipaddr = require("ipaddr.js");
 
-// Check whether an IP address is publicly routable
+const MAX_REDIRECTS = 4;
+const MAX_RESPONSE_BYTES = 1024 * 1024;
+const TIMEOUT_MS = 10000;
+
+function isPublicAddress(address) {
+  try {
+    // ipaddr.js reports only globally routable addresses as "unicast".
+    return ipaddr.parse(address).range() === "unicast";
+  } catch {
+    return false;
+  }
+}
+
 async function validateHostname(hostname) {
-  if (hostname === "localhost") {
-    throw new Error("Localhost URLs are not allowed");
+  const normalized = hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "").toLowerCase();
+  if (!normalized || normalized === "localhost" || normalized.endsWith(".localhost") || normalized.endsWith(".local")) {
+    throw new Error("Local or internal website addresses are not allowed");
+  }
+  if (ipaddr.isValid(normalized)) {
+    throw new Error("IP-address URLs are not allowed. Enter a public website hostname instead.");
   }
 
-  // Reject IP literals for this prototype
-  if (ipaddr.isValid(hostname)) {
-    throw new Error("IP addresses are not allowed");
+  let addresses;
+  try {
+    addresses = await dns.promises.lookup(normalized, { all: true, verbatim: true });
+  } catch {
+    throw new Error("Website hostname could not be resolved");
   }
-
-  const addresses = await dns.promises.lookup(hostname, {
-    all: true,
-  });
-
-  if (!addresses.length) {
-    throw new Error("Website address could not be resolved");
+  if (!addresses.length || addresses.some(({ address }) => !isPublicAddress(address))) {
+    throw new Error("Private or unsafe website destination blocked");
   }
-
-  // Reject the hostname if any resolved address is unsafe
-  for (const item of addresses) {
-    const address = ipaddr.parse(item.address);
-
-    if (address.range() !== "unicast") {
-      throw new Error("Private or unsafe website address blocked");
-    }
-  }
-
   return addresses;
 }
 
-// Fetch HTML with redirect and network safety checks
+function createPinnedAgent(protocol, hostname, address) {
+  const family = ipaddr.parse(address).kind() === "ipv6" ? 6 : 4;
+  const lookup = (requestedHostname, options, callback) => {
+    if (requestedHostname.replace(/\.$/, "").toLowerCase() !== hostname.replace(/\.$/, "").toLowerCase()) {
+      return callback(new Error("Unexpected hostname during connection"));
+    }
+    if (options && options.all) return callback(null, [{ address, family }]);
+    return callback(null, address, family);
+  };
+  const Agent = protocol === "https:" ? https.Agent : http.Agent;
+  return new Agent({ keepAlive: false, lookup });
+}
+
 async function fetchWebsite(inputUrl) {
-  let currentUrl = inputUrl;
+  let currentUrl;
+  try {
+    currentUrl = new URL(inputUrl).toString();
+  } catch {
+    throw new Error("Enter a valid HTTP or HTTPS website URL");
+  }
 
-  for (let i = 0; i <= 3; i++) {
-    const parsed = new URL(currentUrl);
-
-    if (!["http:", "https:"].includes(parsed.protocol)) {
-      throw new Error("Only HTTP and HTTPS URLs are allowed");
-    }
-
-    if (parsed.username || parsed.password) {
-      throw new Error("URLs containing credentials are not allowed");
-    }
+  for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects += 1) {
+    let parsed;
+    try { parsed = new URL(currentUrl); } catch { throw new Error("Website returned an invalid redirect URL"); }
+    if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Only HTTP and HTTPS URLs are allowed");
+    if (parsed.username || parsed.password) throw new Error("URLs containing credentials are not allowed");
+    if (!parsed.hostname) throw new Error("Website URL must include a hostname");
 
     const addresses = await validateHostname(parsed.hostname);
-    const safeAddress = addresses[0].address;
+    // Pin to a checked public IP. Every redirect loops through DNS/IP validation again.
+    const address = addresses[0].address;
+    const agent = createPinnedAgent(parsed.protocol, parsed.hostname.replace(/^\[|\]$/g, ""), address);
+    let response;
+    try {
+      response = await axios.get(currentUrl, {
+        timeout: TIMEOUT_MS,
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        maxContentLength: MAX_RESPONSE_BYTES,
+        maxBodyLength: MAX_RESPONSE_BYTES,
+        maxRedirects: 0,
+        responseType: "text",
+        proxy: false,
+        httpAgent: parsed.protocol === "http:" ? agent : undefined,
+        httpsAgent: parsed.protocol === "https:" ? agent : undefined,
+        validateStatus: () => true,
+        headers: { "User-Agent": "WebsiteAuditPrototype/1.0", Accept: "text/html,application/xhtml+xml;q=0.9" },
+      });
+    } catch (error) {
+      if (error.code === "ECONNABORTED" || error.code === "ETIMEDOUT") throw new Error("Website request timed out");
+      if (error.message?.includes("maxContentLength")) throw new Error("Website HTML exceeded the 1 MB response limit");
+      throw new Error("Could not connect to the website");
+    } finally {
+      agent.destroy();
+    }
 
-    // Pin the request to the IP address we validated
-    const response = await axios.get(currentUrl, {
-      timeout: 10000,
-      maxContentLength: 1024 * 1024,
-      maxBodyLength: 1024 * 1024,
-      maxRedirects: 0,
-      responseType: "text",
-      proxy: false,
-      validateStatus: () => true,
-      headers: {
-        "User-Agent": "WebsiteAuditPrototype/1.0",
-        Accept: "text/html",
-      },
-      lookup: (hostname, options, callback) => {
-        if (hostname !== parsed.hostname) {
-          return callback(new Error("Unexpected hostname"));
-        }
-
-        if (options?.all) {
-          return callback(null, [
-            {
-              address: safeAddress,
-              family: ipaddr.parse(safeAddress).kind() === "ipv6" ? 6 : 4,
-            },
-          ]);
-        }
-
-        callback(
-          null,
-          safeAddress,
-          ipaddr.parse(safeAddress).kind() === "ipv6" ? 6 : 4,
-        );
-      },
-    });
-
-    // Handle redirects manually
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       const location = response.headers.location;
-
-      if (!location) {
-        throw new Error("Redirect location missing");
-      }
-
-      if (i === 3) {
-        throw new Error("Too many redirects");
-      }
-
+      if (!location) throw new Error("Website redirect did not include a destination");
+      if (redirects === MAX_REDIRECTS) throw new Error("Website exceeded the redirect limit");
       currentUrl = new URL(location, currentUrl).toString();
       continue;
     }
 
-    if (response.status >= 300) {
-      throw new Error(`Website returned HTTP ${response.status}`);
-    }
-
-    const contentType = response.headers["content-type"] || "";
-
-    if (!contentType.toLowerCase().includes("text/html")) {
+    const contentType = String(response.headers["content-type"] || "").toLowerCase();
+    if (!contentType.includes("text/html") && !contentType.includes("application/xhtml+xml")) {
       throw new Error("The URL did not return an HTML page");
     }
-
-    return {
-      html: response.data,
-      status: response.status,
-      finalUrl: currentUrl,
-    };
+    const html = typeof response.data === "string" ? response.data : String(response.data ?? "");
+    if (Buffer.byteLength(html, "utf8") > MAX_RESPONSE_BYTES) throw new Error("Website HTML exceeded the 1 MB response limit");
+    return { html, status: response.status, finalUrl: currentUrl };
   }
-
   throw new Error("Unable to fetch website");
 }
 
-// Extract SEO metadata
 async function auditWebsite(url) {
   const result = await fetchWebsite(url);
-
   const $ = cheerio.load(result.html);
-
-  const getMeta = (selector) => {
-    return $(selector).first().attr("content")?.trim() || null;
-  };
-
-  const metadata = {
+  const getMeta = (selector) => $(selector).first().attr("content")?.trim() || null;
+  return {
     finalUrl: result.finalUrl,
     statusCode: result.status,
-
     title: $("title").first().text().trim() || null,
-
     metaDescription: getMeta('meta[name="description"]'),
-
-    canonicalUrl: $('link[rel="canonical"]').first().attr("href") || null,
-
+    canonicalUrl: $('link[rel~="canonical"]').first().attr("href")?.trim() || null,
     firstH1: $("h1").first().text().trim() || null,
-
     ogTitle: getMeta('meta[property="og:title"]'),
-
     ogDescription: getMeta('meta[property="og:description"]'),
   };
-
-  return metadata;
 }
 
-module.exports = { auditWebsite };
+module.exports = { auditWebsite, fetchWebsite, validateHostname };

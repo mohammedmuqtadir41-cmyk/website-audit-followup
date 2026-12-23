@@ -1,7 +1,19 @@
+const path = require("node:path");
+const os = require("node:os");
+const fs = require("node:fs");
+process.env.NODE_ENV = "test";
+process.env.DATABASE_PATH = path.join(os.tmpdir(), `website-audit-tests-${process.pid}.db`);
+try { fs.unlinkSync(process.env.DATABASE_PATH); } catch {}
+process.env.WHATSAPP_MODE = "mock";
+process.env.SKIPCASH_MODE = "mock";
+process.env.WHATSAPP_APP_SECRET = "test_webhook_secret";
 const request = require("supertest");
 const crypto = require("crypto");
 const app = require("../src/server");
 const db = require("../src/config/database");
+const axios = require("axios");
+const dns = require("node:dns");
+const { auditWebsite, validateHostname } = require("../src/services/website.service");
 
 let auditId;
 
@@ -70,6 +82,27 @@ afterAll(() => {
 });
 
 describe("Website Audit Application API Tests", () => {
+  test("extracts metadata from a controlled mocked HTML response", async () => {
+    const dnsSpy = jest.spyOn(dns.promises, "lookup").mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
+    const axiosSpy = jest.spyOn(axios, "get").mockResolvedValue({
+      status: 200,
+      headers: { "content-type": "text/html; charset=utf-8" },
+      data: '<html><head><title>Known Test Page</title><meta name="description" content="Test description"><link rel="canonical" href="https://public.example/canonical"><meta property="og:title" content="Social title"><meta property="og:description" content="Social description"></head><body><h1>First heading</h1></body></html>',
+    });
+    try {
+      const result = await auditWebsite("https://public.example");
+      expect(result.statusCode).toBe(200);
+      expect(result.title).toBe("Known Test Page");
+      expect(result.metaDescription).toBe("Test description");
+      expect(result.firstH1).toBe("First heading");
+      expect(result.ogTitle).toBe("Social title");
+    } finally { dnsSpy.mockRestore(); axiosSpy.mockRestore(); }
+  });
+
+  test("rejects localhost and loopback IPs as prohibited audit destinations", async () => {
+    await expect(validateHostname("localhost")).rejects.toThrow(/Local or internal/);
+    await expect(validateHostname("127.0.0.1")).rejects.toThrow(/IP-address URLs/);
+  });
   test("Should reject an invalid audit ID", async () => {
     const response = await request(app).get("/api/audits/invalid/activity");
 
@@ -108,6 +141,19 @@ describe("Website Audit Application API Tests", () => {
     expect(response.status).toBe(201);
     expect(response.body.success).toBe(true);
     expect(response.body.leadId).toBeDefined();
+  });
+
+  test("records a mock WhatsApp attempt only after explicit consent", async () => {
+    const leadResponse = await request(app).post(`/api/audits/${auditId}/lead`).send({
+      leadName: "Mock Test Lead", phone: "1234567890", email: "mock@example.com",
+      street: "123 Test Street", city: "Hyderabad", state: "TS", country: "IN",
+      postalCode: "500001", whatsappOptIn: true,
+    });
+    expect(leadResponse.status).toBe(201);
+    const sendResponse = await request(app).post(`/api/audits/${auditId}/lead/${leadResponse.body.leadId}/send-whatsapp`);
+    expect(sendResponse.status).toBe(200);
+    expect(sendResponse.body.mode).toBe("mock");
+    expect(sendResponse.body.message).toMatch(/No real message was sent/);
   });
 
   test("Should generate outreach drafts", async () => {

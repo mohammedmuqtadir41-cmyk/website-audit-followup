@@ -15,9 +15,9 @@ const outreachRoutes = require("./routes/outreach.routes");
 
 const app = express();
 
-app.use(cors());
+app.use(cors({ origin: process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(",").map((item) => item.trim()) : true }));
 app.use(
-  express.json({
+  express.json({ limit: "1mb",
     verify: (req, res, buf) => {
       req.rawBody = buf;
     },
@@ -48,9 +48,8 @@ const PORT = process.env.PORT || 5000;
 // });
 
 if (require.main === module) {
-  app.listen(5000, () => {
-    console.log("Server running on port 5000");
-  });
+  const port = Number(process.env.PORT || 5000);
+  app.listen(port, () => console.log(`Server listening on port ${port}`));
 }
 
 module.exports = app;

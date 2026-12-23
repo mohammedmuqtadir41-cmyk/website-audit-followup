@@ -32,13 +32,15 @@ const sendWhatsAppMessage = async (req, res) => {
       });
     }
 
-    // Real WhatsApp Cloud API
+    // Live mode is deliberately restricted to the organizer-approved test recipient.
     if (process.env.WHATSAPP_MODE === "cloud") {
+      const normalizePhone = (value) => String(value || "").replace(/\D/g, "");
+      const approvedRecipient = process.env.WHATSAPP_TEST_RECIPIENT;
+      if (!approvedRecipient || normalizePhone(lead.phone) !== normalizePhone(approvedRecipient)) {
+        return res.status(403).json({ success: false, message: "Cloud mode only sends to the organizer-approved test recipient." });
+      }
       try {
-        const result = await sendWhatsAppCloudMessage(
-          lead.phone,
-          "Hello! This is a test message.",
-        );
+        const result = await sendWhatsAppCloudMessage(lead.phone, "Hello! This is a test message.");
 
         db.prepare(
           `
@@ -65,12 +67,11 @@ const sendWhatsAppMessage = async (req, res) => {
           message: "WhatsApp message accepted by Meta.",
         });
       } catch (error) {
-        console.error("WhatsApp Cloud API error:", error.message);
-
-        return res.status(502).json({
-          success: false,
-          message: error.message,
-        });
+        const category = error.code === "ETIMEDOUT" ? "timeout" : "provider_error";
+        db.prepare(`INSERT INTO whatsapp_attempts (lead_id, mode, status, error_category) VALUES (?, 'cloud', 'failed', ?)`).run(leadId, category);
+        db.prepare(`UPDATE lead_followups SET message_status = 'failed' WHERE id = ?`).run(leadId);
+        console.error("WhatsApp Cloud API request failed");
+        return res.status(502).json({ success: false, message: "WhatsApp provider rejected or could not process the test request." });
       }
     }
 
@@ -122,12 +123,8 @@ const verifyWhatsAppWebhook = (req, res) => {
   const verifyToken = process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN;
 
   if (mode === "subscribe" && token === verifyToken) {
-    console.log("WhatsApp Webhook Verified Successfully!");
-
     return res.status(200).send(challenge);
   }
-
-  console.error("WhatsApp Webhook Verification Failed!");
 
   return res.sendStatus(403);
 };
@@ -154,29 +151,13 @@ const receiveWhatsAppWebhook = (req, res) => {
             continue;
           }
 
-          console.log("WhatsApp Status Update:", {
-            messageId,
-            status,
-          });
-
-          // Update WhatsApp attempt
-          db.prepare(
-            `
-            UPDATE whatsapp_attempts
-            SET status = ?
-            WHERE provider_message_id = ?
-            AND mode = 'cloud'
-            `,
-          ).run(status, messageId);
-
-          // Update corresponding lead
-          db.prepare(
-            `
-            UPDATE lead_followups
-            SET message_status = ?
-            WHERE provider_message_id = ?
-            `,
-          ).run(status, messageId);
+                // Status updates may be retried or arrive out of order. Never regress a state.
+          const rank = { accepted: 0, sent: 1, delivered: 2, read: 3, failed: 4 };
+          const existing = db.prepare("SELECT status FROM whatsapp_attempts WHERE provider_message_id = ? AND mode = 'cloud'").get(messageId);
+          if (!existing) continue;
+          if (existing.status === "failed" || (status !== "failed" && rank[status] < (rank[existing.status] ?? 0))) continue;
+          db.prepare("UPDATE whatsapp_attempts SET status = ? WHERE provider_message_id = ? AND mode = 'cloud'").run(status, messageId);
+          db.prepare("UPDATE lead_followups SET message_status = ? WHERE provider_message_id = ?").run(status, messageId);
         }
       }
     }
@@ -193,14 +174,6 @@ const verifyWhatsAppSignature = (req, res, next) => {
   try {
     const signature = req.headers["x-hub-signature-256"];
     const appSecret = process.env.WHATSAPP_APP_SECRET;
-
-    console.log("Webhook diagnostics:", {
-      signaturePresent: Boolean(signature),
-      appSecretPresent: Boolean(appSecret),
-      rawBodyPresent: Boolean(req.rawBody),
-      rawBodyIsBuffer: Buffer.isBuffer(req.rawBody),
-      rawBodyLength: req.rawBody?.length,
-    });
 
     if (!signature || !appSecret || !req.rawBody) {
       return res.status(401).json({

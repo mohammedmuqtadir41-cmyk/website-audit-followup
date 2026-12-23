@@ -55,6 +55,7 @@ const getAuditActivity = (req, res) => {
         wa.mode,
         wa.status,
         wa.provider_message_id,
+        wa.error_category,
         wa.created_at,
         l.lead_name
       FROM whatsapp_attempts wa
