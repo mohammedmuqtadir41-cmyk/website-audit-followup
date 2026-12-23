@@ -3,19 +3,23 @@ const db = require("../config/database");
 const createLeadFollowup = (req, res) => {
   try {
     const auditId = Number(req.params.id);
-    const { leadName, phone, whatsappOptIn } = req.body;
+
+    const {
+      leadName,
+      phone,
+      email,
+      street,
+      city,
+      state,
+      country,
+      postalCode,
+      whatsappOptIn,
+    } = req.body;
 
     if (!Number.isInteger(auditId) || auditId <= 0) {
       return res.status(400).json({
         success: false,
         message: "Invalid audit ID",
-      });
-    }
-
-    if (!leadName || !phone) {
-      return res.status(400).json({
-        success: false,
-        message: "Lead name and phone are required",
       });
     }
 
@@ -26,9 +30,37 @@ const createLeadFollowup = (req, res) => {
       });
     }
 
-    const audit = db
-      .prepare("SELECT id FROM audits WHERE id = ?")
-      .get(auditId);
+    if (
+      !leadName ||
+      !phone ||
+      !email ||
+      !street ||
+      !city ||
+      !state ||
+      !country ||
+      !postalCode
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "All customer details are required",
+      });
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid email",
+      });
+    }
+
+    if (state.trim().length !== 2 || country.trim().length !== 2) {
+      return res.status(400).json({
+        success: false,
+        message: "State and country must use two-letter codes",
+      });
+    }
+
+    const audit = db.prepare("SELECT id FROM audits WHERE id = ?").get(auditId);
 
     if (!audit) {
       return res.status(404).json({
@@ -37,15 +69,40 @@ const createLeadFollowup = (req, res) => {
       });
     }
 
-    const result = db.prepare(`
-      INSERT INTO lead_followups
-      (audit_id, lead_name, phone, whatsapp_opt_in, consent_at)
-      VALUES (?, ?, ?, 1, CURRENT_TIMESTAMP)
-    `).run(auditId, leadName.trim(), phone.trim());
+    const result = db
+      .prepare(
+        `
+        INSERT INTO lead_followups (
+          audit_id,
+          lead_name,
+          phone,
+          email,
+          street,
+          city,
+          state,
+          country,
+          postal_code,
+          whatsapp_opt_in,
+          consent_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, CURRENT_TIMESTAMP)
+        `,
+      )
+      .run(
+        auditId,
+        leadName.trim(),
+        phone.trim(),
+        email.trim(),
+        street.trim(),
+        city.trim(),
+        state.trim().toUpperCase(),
+        country.trim().toUpperCase(),
+        postalCode.trim(),
+      );
 
     res.status(201).json({
       success: true,
-      message: "Lead details and WhatsApp consent saved",
+      message: "Lead and customer address details saved",
       leadId: result.lastInsertRowid,
     });
   } catch (error) {

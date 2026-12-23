@@ -1,6 +1,10 @@
 const db = require("../config/database");
+const crypto = require("crypto");
+const {
+  sendWhatsAppMessage: sendWhatsAppCloudMessage,
+} = require("../services/whatsapp.service");
 
-const sendWhatsAppMessage = (req, res) => {
+const sendWhatsAppMessage = async (req, res) => {
   try {
     const auditId = Number(req.params.auditId);
     const leadId = Number(req.params.leadId);
@@ -28,10 +32,53 @@ const sendWhatsAppMessage = (req, res) => {
       });
     }
 
+    // Real WhatsApp Cloud API
+    if (process.env.WHATSAPP_MODE === "cloud") {
+      try {
+        const result = await sendWhatsAppCloudMessage(
+          lead.phone,
+          "Hello! This is a test message.",
+        );
+
+        db.prepare(
+          `
+  INSERT INTO whatsapp_attempts
+  (lead_id, mode, status, provider_message_id)
+  VALUES (?, 'cloud', 'accepted', ?)
+  `,
+        ).run(leadId, result.messageId);
+
+        db.prepare(
+          `
+  UPDATE lead_followups
+  SET message_status = 'accepted',
+      provider_message_id = ?
+  WHERE id = ?
+  `,
+        ).run(result.messageId, leadId);
+
+        return res.status(200).json({
+          success: true,
+          mode: "cloud",
+          status: "accepted",
+          messageId: result.messageId,
+          message: "WhatsApp message accepted by Meta.",
+        });
+      } catch (error) {
+        console.error("WhatsApp Cloud API error:", error.message);
+
+        return res.status(502).json({
+          success: false,
+          message: error.message,
+        });
+      }
+    }
+
+    // Mock WhatsApp mode
     if (process.env.WHATSAPP_MODE !== "mock") {
       return res.status(503).json({
         success: false,
-        message: "Real WhatsApp integration is not configured",
+        message: "WhatsApp integration mode is invalid.",
       });
     }
 
@@ -67,4 +114,129 @@ const sendWhatsAppMessage = (req, res) => {
   }
 };
 
-module.exports = { sendWhatsAppMessage };
+const verifyWhatsAppWebhook = (req, res) => {
+  const mode = req.query["hub.mode"];
+  const token = req.query["hub.verify_token"];
+  const challenge = req.query["hub.challenge"];
+
+  const verifyToken = process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN;
+
+  if (mode === "subscribe" && token === verifyToken) {
+    console.log("WhatsApp Webhook Verified Successfully!");
+
+    return res.status(200).send(challenge);
+  }
+
+  console.error("WhatsApp Webhook Verification Failed!");
+
+  return res.sendStatus(403);
+};
+
+const receiveWhatsAppWebhook = (req, res) => {
+  try {
+    const entries = req.body.entry || [];
+
+    for (const entry of entries) {
+      for (const change of entry.changes || []) {
+        const statuses = change.value?.statuses || [];
+
+        for (const statusUpdate of statuses) {
+          const messageId = statusUpdate.id;
+          const status = statusUpdate.status;
+
+          const allowedStatuses = ["sent", "delivered", "read", "failed"];
+
+          if (!allowedStatuses.includes(status)) {
+            continue;
+          }
+
+          if (!messageId || !status) {
+            continue;
+          }
+
+          console.log("WhatsApp Status Update:", {
+            messageId,
+            status,
+          });
+
+          // Update WhatsApp attempt
+          db.prepare(
+            `
+            UPDATE whatsapp_attempts
+            SET status = ?
+            WHERE provider_message_id = ?
+            AND mode = 'cloud'
+            `,
+          ).run(status, messageId);
+
+          // Update corresponding lead
+          db.prepare(
+            `
+            UPDATE lead_followups
+            SET message_status = ?
+            WHERE provider_message_id = ?
+            `,
+          ).run(status, messageId);
+        }
+      }
+    }
+
+    return res.sendStatus(200);
+  } catch (error) {
+    console.error("WhatsApp Webhook Error:", error.message);
+
+    return res.sendStatus(500);
+  }
+};
+
+const verifyWhatsAppSignature = (req, res, next) => {
+  try {
+    const signature = req.headers["x-hub-signature-256"];
+    const appSecret = process.env.WHATSAPP_APP_SECRET;
+
+    console.log("Webhook diagnostics:", {
+      signaturePresent: Boolean(signature),
+      appSecretPresent: Boolean(appSecret),
+      rawBodyPresent: Boolean(req.rawBody),
+      rawBodyIsBuffer: Buffer.isBuffer(req.rawBody),
+      rawBodyLength: req.rawBody?.length,
+    });
+
+    if (!signature || !appSecret || !req.rawBody) {
+      return res.status(401).json({
+        success: false,
+        message: "Webhook signature verification failed",
+      });
+    }
+
+    const expectedSignature =
+      "sha256=" +
+      crypto.createHmac("sha256", appSecret).update(req.rawBody).digest("hex");
+
+    const expectedBuffer = Buffer.from(expectedSignature);
+    const receivedBuffer = Buffer.from(signature);
+
+    if (
+      expectedBuffer.length !== receivedBuffer.length ||
+      !crypto.timingSafeEqual(expectedBuffer, receivedBuffer)
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid webhook signature",
+      });
+    }
+
+    next();
+  } catch (error) {
+    console.error("Webhook signature error:", error.message);
+
+    return res.sendStatus(401);
+  }
+};
+
+module.exports = {
+  sendWhatsAppMessage,
+  verifyWhatsAppWebhook,
+  receiveWhatsAppWebhook,
+  verifyWhatsAppSignature,
+};

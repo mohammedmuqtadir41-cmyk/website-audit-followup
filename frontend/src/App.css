@@ -626,3 +626,383 @@ a:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Shared visual refinements */
+.sidebar {
+  background: var(--color-sidebar);
+}
+
+.brand {
+  margin-bottom: 42px;
+}
+
+.brand > svg {
+  color: #62cbbb;
+  background: rgb(15 150 136 / 14%);
+  border-color: rgb(98 203 187 / 18%);
+  border-radius: 10px;
+}
+
+.brand h2 {
+  letter-spacing: -0.025em;
+}
+
+.sidebar nav {
+  gap: 5px;
+}
+
+.nav-item {
+  position: relative;
+  gap: 11px;
+  min-height: 42px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 8px;
+}
+
+.nav-item svg {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+}
+
+.nav-item.active {
+  color: #8de0d3;
+  background: rgb(15 150 136 / 16%);
+  border-color: rgb(98 203 187 / 12%);
+}
+
+.nav-item.active::before {
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: -1px;
+  width: 2px;
+  background: #35b5a5;
+  border-radius: 2px;
+  content: "";
+}
+
+.main-content {
+  color: var(--color-text);
+}
+
+.top-header {
+  margin-bottom: 27px;
+}
+
+.top-header h1 {
+  margin-bottom: 6px;
+  color: var(--color-text);
+  font-size: clamp(24px, 2.6vw, 30px);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+
+.top-header p,
+.audit-panel > p,
+.audit-card h2 + p {
+  color: var(--color-muted);
+}
+
+.refresh-button,
+.input-group button,
+.audit-card button {
+  min-height: 40px;
+  border-radius: 8px;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+.refresh-button {
+  color: #475569;
+  border-color: var(--color-border);
+  box-shadow: none;
+}
+
+.refresh-button:hover {
+  color: var(--color-accent-hover);
+  background: #f7fbfa;
+  border-color: #b7ddd7;
+  box-shadow: none;
+}
+
+.audit-panel,
+.results-section,
+.history-section,
+.audit-card {
+  padding: clamp(20px, 2.2vw, 26px);
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.audit-panel {
+  background: var(--color-surface);
+}
+
+.audit-panel h2,
+.results-section h2,
+.history-section h2,
+.audit-card h2 {
+  color: var(--color-text);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.audit-form {
+  margin-top: 22px;
+}
+
+.audit-form label,
+.audit-card form label {
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.input-group input,
+.audit-card input:not([type="checkbox"]),
+.audit-card textarea {
+  min-height: 43px;
+  padding: 10px 13px;
+  color: var(--color-text);
+  background: #fff;
+  border-color: #dce3eb;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.input-group input::placeholder,
+.audit-card input::placeholder {
+  color: #94a3b8;
+}
+
+.input-group input:focus,
+.audit-card input:focus,
+.audit-card textarea:focus {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px rgb(15 150 136 / 12%);
+}
+
+.input-group button,
+.audit-card button {
+  color: #fff;
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.input-group button:hover,
+.audit-card button:hover {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+  box-shadow: 0 2px 6px rgb(15 150 136 / 16%);
+}
+
+.input-group button:disabled,
+.audit-card button:disabled {
+  opacity: 0.58;
+}
+
+.audit-card button:focus-visible,
+.refresh-button:focus-visible {
+  outline: 3px solid rgb(15 150 136 / 26%);
+  outline-offset: 2px;
+}
+
+.result-card {
+  background: #fbfcfd;
+  border-color: var(--color-border);
+  border-radius: 10px;
+}
+
+.result-card-heading {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.result-card p {
+  color: #475569;
+}
+
+.status-badge {
+  color: #087c70;
+  background: var(--color-accent-soft);
+  border-color: #cdebe5;
+}
+
+.empty-state {
+  color: var(--color-muted);
+  background: var(--color-surface);
+  border-color: #d9e2eb;
+  border-radius: var(--radius-card);
+}
+
+.empty-state > svg {
+  color: #39a99a;
+}
+
+.empty-state h3,
+.audit-card h3 {
+  color: #253247;
+}
+
+.audit-card form label:has(input[type="checkbox"]) {
+  color: var(--color-muted);
+}
+
+.audit-card input[type="checkbox"] {
+  accent-color: var(--color-accent);
+}
+
+.activity-summary > div {
+  background: #f7fafb;
+  border-color: #e7edf0;
+  border-radius: 10px;
+}
+
+.activity-summary h3 {
+  color: var(--color-accent);
+}
+
+.activity-item,
+.history-item {
+  background: #fbfcfd;
+  border-color: var(--color-border);
+  border-radius: 9px;
+}
+
+.activity-item p,
+.history-item p {
+  color: #64748b;
+}
+
+.history-item {
+  color: #263449;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.history-item:hover {
+  background: #f5fbfa;
+  border-color: #b9ded7;
+  transform: none;
+}
+
+.history-item span {
+  color: #087c70;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline-color: rgb(15 150 136 / 40%);
+}
+
+@media (max-width: 680px) {
+  .app-container {
+    display: block;
+  }
+
+  .sidebar {
+    position: sticky;
+    z-index: 5;
+    top: 0;
+    display: flex;
+    width: 100%;
+    height: auto;
+    padding: 12px 16px 9px;
+    border-bottom: 1px solid rgb(255 255 255 / 8%);
+  }
+
+  .brand {
+    gap: 9px;
+    margin: 0 0 10px;
+    padding: 0 2px;
+  }
+
+  .brand > svg {
+    width: 32px;
+    height: 32px;
+    padding: 7px;
+  }
+
+  .brand h2 {
+    font-size: 16px;
+  }
+
+  .sidebar nav {
+    flex-direction: row;
+    gap: 5px;
+    overflow-x: auto;
+    padding: 0 0 2px;
+    scrollbar-width: none;
+  }
+
+  .sidebar nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nav-item {
+    flex: 0 0 auto;
+    gap: 7px;
+    min-height: 36px;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+
+  .nav-item svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .nav-item.active::before {
+    top: auto;
+    right: 10px;
+    bottom: -1px;
+    left: 10px;
+    width: auto;
+    height: 2px;
+  }
+
+  .sidebar-footer {
+    display: none;
+  }
+
+  .main-content {
+    width: 100%;
+    padding-top: 24px;
+  }
+}
+
+@media (max-width: 420px) {
+  .sidebar {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .main-content {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .top-header h1 {
+    font-size: 23px;
+  }
+
+  .audit-panel,
+  .results-section,
+  .history-section,
+  .audit-card {
+    padding: 17px;
+  }
+}

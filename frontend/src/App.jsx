@@ -27,6 +27,7 @@ import "./App.css";
 function App() {
   const [audits, setAudits] = useState([]);
   const [selectedAudit, setSelectedAudit] = useState(null);
+  const [savedLead, setSavedLead] = useState(null);
   const [loadingHistory, setLoadingHistory] = useState(true);
 
   // Load audit history
@@ -58,14 +59,6 @@ function App() {
 
   // Select a previous audit
   const handleSelectAudit = async (id) => {
-    // try {
-    //   const response = await getAuditById(id);
-
-    //   setSelectedAudit(response.data.data);
-    // } catch (error) {
-    //   console.error("Unable to load audit:", error);
-    // }
-
     //Suggested by github-copilot
     try {
       const audit = await getAuditById(id);
@@ -155,7 +148,9 @@ function App() {
         </section>
 
         <div id="payment">
-          {selectedAudit && <PaymentSection auditId={selectedAudit.id} />}
+          {selectedAudit && (
+            <PaymentSection auditId={selectedAudit.id} lead={savedLead} />
+          )}
         </div>
 
         {/*  All activities dashboard */}
@@ -171,9 +166,13 @@ function App() {
         <div id="audit-results">
           <AuditResults audit={selectedAudit} />
         </div>
+
         <div id="lead-follow-up">
           {selectedAudit && (
-            <LeadForm auditId={selectedAudit.id || selectedAudit.auditId} />
+            <LeadForm
+              auditId={selectedAudit.id || selectedAudit.auditId}
+              onLeadSaved={setSavedLead}
+            />
           )}
         </div>
 

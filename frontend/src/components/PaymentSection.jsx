@@ -1,10 +1,15 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { createPayment, simulatePaymentEvent } from "../services/api";
 
-function PaymentSection({ auditId }) {
+function PaymentSection({ auditId, lead }) {
   const [payment, setPayment] = useState(null);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    setPayment(null);
+    setMessage("");
+  }, [auditId, lead?.leadId]);
 
   const handleCreatePayment = async () => {
     if (!auditId) {
@@ -16,7 +21,12 @@ function PaymentSection({ auditId }) {
       setLoading(true);
       setMessage("");
 
-      const response = await createPayment(auditId);
+      if (!lead?.leadId) {
+        setMessage("Please register lead details before creating a payment.");
+        return;
+      }
+
+      const response = await createPayment(auditId, lead.leadId);
 
       setPayment(response.data);
       setMessage(response.data.message);
@@ -62,8 +72,19 @@ function PaymentSection({ auditId }) {
 
       <h3>QAR 49.00</h3>
 
+      {lead && (
+        <div>
+          <p>Customer: {lead.leadName}</p>
+          <p>Email: {lead.email}</p>
+          <p>Phone: {lead.phone}</p>
+        </div>
+      )}
+
       {!payment && (
-        <button onClick={handleCreatePayment} disabled={loading}>
+        <button
+          onClick={handleCreatePayment}
+          disabled={loading || !lead?.leadId}
+        >
           {loading ? "Creating..." : "Buy Extended Audit"}
         </button>
       )}
@@ -76,11 +97,21 @@ function PaymentSection({ auditId }) {
             Amount: {payment.amount} {payment.currency}
           </p>
 
-          <p>Payment Mode: MOCK</p>
+          <p>Payment Mode: {payment.mode?.toUpperCase() || "MOCK"}</p>
+
+          {payment.mode === "skipcash" && payment.checkoutUrl && (
+            <a
+              href={payment.checkoutUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <button type="button">Continue to SkipCash Checkout</button>
+            </a>
+          )}
 
           <p>Payment Status: {payment.status.toUpperCase()}</p>
 
-          {payment.status === "pending" && (
+          {payment.status === "pending" && payment.mode === "mock" && (
             <>
               <p>Simulate a payment result for testing:</p>
 

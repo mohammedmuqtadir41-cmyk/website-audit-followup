@@ -51,9 +51,8 @@ export const sendMockWhatsApp = (auditId, leadId) => {
   return API.post(`/audits/${auditId}/lead/${leadId}/send-whatsapp`);
 };
 
-export const createPayment = (auditId) => {
-  return API.post(`/audits/${auditId}/payment`);
-};
+export const createPayment = (auditId, leadId) =>
+  API.post(`/audits/${auditId}/payment`, { leadId });
 
 export const simulatePaymentEvent = (paymentId, eventId, status) => {
   return API.post(`/audits/payment/${paymentId}/mock-event`, {

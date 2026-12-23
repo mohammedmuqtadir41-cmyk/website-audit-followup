@@ -1,4 +1,5 @@
 const request = require("supertest");
+const crypto = require("crypto");
 const app = require("../src/server");
 const db = require("../src/config/database");
 
@@ -7,6 +8,7 @@ let auditId;
 beforeAll(() => {
   process.env.WHATSAPP_MODE = "mock";
   process.env.SKIPCASH_MODE = "mock";
+  process.env.WHATSAPP_APP_SECRET = "test_webhook_secret";
 
   // Create a test audit directly in SQLite.
   const result = db
@@ -94,6 +96,12 @@ describe("Website Audit Application API Tests", () => {
       .send({
         leadName: "Test Lead",
         phone: "1234567890",
+        email: "test@example.com",
+        street: "123 Test Street",
+        city: "Hyderabad",
+        state: "TS",
+        country: "IN",
+        postalCode: "500001",
         whatsappOptIn: true,
       });
 
@@ -111,15 +119,36 @@ describe("Website Audit Application API Tests", () => {
   });
 
   test("Should ignore duplicate payment events", async () => {
-    const paymentResponse = await request(app).post(
-      `/api/audits/${auditId}/payment`,
-    );
+    // Create a lead first
+    const leadResponse = await request(app)
+      .post(`/api/audits/${auditId}/lead`)
+      .send({
+        leadName: "Payment Test Customer",
+        phone: "1234567890",
+        email: "payment@example.com",
+        street: "123 Test Street",
+        city: "Hyderabad",
+        state: "TS",
+        country: "IN",
+        postalCode: "500001",
+        whatsappOptIn: true,
+      });
+
+    expect(leadResponse.status).toBe(201);
+
+    const leadId = leadResponse.body.leadId;
+
+    // Create payment using the lead ID
+    const paymentResponse = await request(app)
+      .post(`/api/audits/${auditId}/payment`)
+      .send({ leadId });
 
     expect(paymentResponse.status).toBe(201);
 
     const paymentId = paymentResponse.body.paymentId;
     const eventId = `test-event-${paymentId}`;
 
+    // First payment event
     const firstEvent = await request(app)
       .post(`/api/audits/payment/${paymentId}/mock-event`)
       .send({
@@ -129,6 +158,7 @@ describe("Website Audit Application API Tests", () => {
 
     expect(firstEvent.body.result).toBe("updated");
 
+    // Duplicate payment event
     const duplicateEvent = await request(app)
       .post(`/api/audits/payment/${paymentId}/mock-event`)
       .send({
@@ -138,10 +168,47 @@ describe("Website Audit Application API Tests", () => {
 
     expect(duplicateEvent.body.result).toBe("duplicate");
 
+    // Verify database status
     const savedPayment = db
       .prepare("SELECT status FROM payments WHERE id = ?")
       .get(paymentId);
 
     expect(savedPayment.status).toBe("paid");
   });
+});
+
+test("Should reject WhatsApp webhook with invalid signature", async () => {
+  const response = await request(app)
+    .post("/api/audits/webhook")
+    .set("x-hub-signature-256", "sha256=invalid_signature")
+    .send({
+      object: "whatsapp_business_account",
+      entry: [],
+    });
+
+  expect(response.status).toBe(401);
+  expect(response.body.success).toBe(false);
+  expect(response.body.message).toBe("Invalid webhook signature");
+});
+
+test("Should accept WhatsApp webhook with valid signature", async () => {
+  const payload = JSON.stringify({
+    object: "whatsapp_business_account",
+    entry: [],
+  });
+
+  const signature =
+    "sha256=" +
+    crypto
+      .createHmac("sha256", process.env.WHATSAPP_APP_SECRET)
+      .update(payload)
+      .digest("hex");
+
+  const response = await request(app)
+    .post("/api/audits/webhook")
+    .set("Content-Type", "application/json")
+    .set("x-hub-signature-256", signature)
+    .send(payload);
+
+  expect(response.status).toBe(200);
 });

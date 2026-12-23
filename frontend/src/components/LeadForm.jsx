@@ -1,9 +1,18 @@
 import { useState } from "react";
 import { createLeadFollowup, sendMockWhatsApp } from "../services/api";
 
-function LeadForm({ auditId }) {
+function LeadForm({ auditId, onLeadSaved }) {
   const [leadName, setLeadName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+
+  // Customer address
+  const [street, setStreet] = useState("");
+  const [city, setCity] = useState("");
+  const [state, setState] = useState("");
+  const [country, setCountry] = useState("");
+  const [postalCode, setPostalCode] = useState("");
+
   const [whatsappOptIn, setWhatsappOptIn] = useState(false);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
@@ -23,19 +32,37 @@ function LeadForm({ auditId }) {
     try {
       setLoading(true);
 
-      const response = await createLeadFollowup(auditId, {
+      const leadData = {
         leadName,
         phone,
+        email,
+        street,
+        city,
+        state,
+        country,
+        postalCode,
         whatsappOptIn,
-      });
+      };
+
+      const response = await createLeadFollowup(auditId, leadData);
 
       setMessage(response.data.message);
+      setLeadId(response.data.leadId);
+
+      onLeadSaved({
+        leadId: response.data.leadId,
+        ...leadData,
+      });
+
       setLeadName("");
       setPhone("");
+      setEmail("");
+      setStreet("");
+      setCity("");
+      setState("");
+      setCountry("");
+      setPostalCode("");
       setWhatsappOptIn(false);
-
-      //Dought
-      setLeadId(response.data.leadId);
     } catch (error) {
       setMessage(
         error.response?.data?.message || "Unable to save lead details.",
@@ -65,13 +92,13 @@ function LeadForm({ auditId }) {
   return (
     <div className="audit-card">
       <h2>Lead Follow-up</h2>
+
       <p>Save fictional lead details for this website audit.</p>
 
       <form onSubmit={handleSubmit}>
         <label>Lead Name</label>
         <input
           type="text"
-          placeholder="Enter lead name"
           value={leadName}
           onChange={(e) => setLeadName(e.target.value)}
           required
@@ -80,9 +107,60 @@ function LeadForm({ auditId }) {
         <label>Test Phone Number</label>
         <input
           type="tel"
-          placeholder="Enter test phone number"
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
+          required
+        />
+
+        <label>Email Address</label>
+        <input
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+        />
+
+        <label>Street Address</label>
+        <input
+          type="text"
+          value={street}
+          onChange={(e) => setStreet(e.target.value)}
+          required
+        />
+
+        <label>City</label>
+        <input
+          type="text"
+          value={city}
+          onChange={(e) => setCity(e.target.value)}
+          required
+        />
+
+        <label>State (2-letter code)</label>
+        <input
+          type="text"
+          maxLength="2"
+          value={state}
+          onChange={(e) => setState(e.target.value.toUpperCase())}
+          placeholder="e.g. TS"
+          required
+        />
+
+        <label>Country (2-letter code)</label>
+        <input
+          type="text"
+          maxLength="2"
+          value={country}
+          onChange={(e) => setCountry(e.target.value.toUpperCase())}
+          placeholder="e.g. QA"
+          required
+        />
+
+        <label>Postal Code</label>
+        <input
+          type="text"
+          value={postalCode}
+          onChange={(e) => setPostalCode(e.target.value)}
           required
         />
 
@@ -101,7 +179,7 @@ function LeadForm({ auditId }) {
 
         {leadId && (
           <button type="button" onClick={handleSendWhatsApp} disabled={sending}>
-            {sending ? "Processing..." : "Try WhatsApp Follow-up (Mock)"}
+            {sending ? "Processing..." : "Send WhatsApp Follow-up"}
           </button>
         )}
       </form>

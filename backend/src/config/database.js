@@ -83,6 +83,44 @@ db.exec(`
   );
 `);
 
+// Add SkipCash customer details to existing lead table
+const leadColumns = {
+  email: "TEXT",
+  street: "TEXT",
+  city: "TEXT",
+  state: "TEXT",
+  country: "TEXT",
+  postal_code: "TEXT",
+};
+
+const existingColumns = db
+  .prepare("PRAGMA table_info(lead_followups)")
+  .all()
+  .map((column) => column.name);
+
+for (const [column, type] of Object.entries(leadColumns)) {
+  if (!existingColumns.includes(column)) {
+    db.exec(`ALTER TABLE lead_followups ADD COLUMN ${column} ${type}`);
+  }
+}
+
+// ADD THIS NEW SECTION
+const paymentColumns = {
+  skipcash_payment_id: "TEXT",
+  checkout_url: "TEXT",
+};
+
+const existingPaymentColumns = db
+  .prepare("PRAGMA table_info(payments)")
+  .all()
+  .map((column) => column.name);
+
+for (const [column, type] of Object.entries(paymentColumns)) {
+  if (!existingPaymentColumns.includes(column)) {
+    db.exec(`ALTER TABLE payments ADD COLUMN ${column} ${type}`);
+  }
+}
+
 console.log("SQLite database connected successfully!");
 
 module.exports = db;
