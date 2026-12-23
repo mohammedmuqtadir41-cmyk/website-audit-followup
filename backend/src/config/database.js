@@ -3,12 +3,15 @@ const path = require("path");
 const fs = require("fs");
 
 // Create data folder if it doesn't exist
-const dataDirectory = path.join(__dirname, "../../data");
+
+const dataDirectory = process.env.VERCEL
+  ? "/tmp"
+  : path.join(__dirname, "../../data");
 
 fs.mkdirSync(dataDirectory, { recursive: true });
 
-// Connect to SQLite database
 const dbPath = path.join(dataDirectory, "website-audit.db");
+
 
 const db = new Database(dbPath);
 
