@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const API = axios.create({
-  baseURL: "/api",
+  baseURL: "https://website-audit-followup.vercel.app/api",
   headers: {
     "Content-Type": "application/json",
   },
