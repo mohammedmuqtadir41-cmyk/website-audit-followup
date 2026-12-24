@@ -53,6 +53,10 @@ function createPinnedAgent(protocol, hostname, address) {
 }
 
 async function fetchWebsite(inputUrl) {
+  // One deadline covers DNS, every redirect and the body.
+  const deadline = AbortSignal.timeout(TIMEOUT_MS);
+  const expired = new Promise((_, reject) => deadline.addEventListener("abort", () => reject(new Error("Website request timed out"))));
+  expired.catch(() => {});
   let currentUrl;
   try {
     currentUrl = new URL(inputUrl).toString();
@@ -67,7 +71,7 @@ async function fetchWebsite(inputUrl) {
     if (parsed.username || parsed.password) throw new Error("URLs containing credentials are not allowed");
     if (!parsed.hostname) throw new Error("Website URL must include a hostname");
 
-    const addresses = await validateHostname(parsed.hostname);
+    const addresses = await Promise.race([validateHostname(parsed.hostname), expired]);
     // Pin to a checked public IP. Every redirect loops through DNS/IP validation again.
     const address = addresses[0].address;
     const agent = createPinnedAgent(parsed.protocol, parsed.hostname.replace(/^\[|\]$/g, ""), address);
@@ -75,7 +79,7 @@ async function fetchWebsite(inputUrl) {
     try {
       response = await axios.get(currentUrl, {
         timeout: TIMEOUT_MS,
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: deadline,
         maxContentLength: MAX_RESPONSE_BYTES,
         maxBodyLength: MAX_RESPONSE_BYTES,
         maxRedirects: 0,
@@ -87,7 +91,7 @@ async function fetchWebsite(inputUrl) {
         headers: { "User-Agent": "WebsiteAuditPrototype/1.0", Accept: "text/html,application/xhtml+xml;q=0.9" },
       });
     } catch (error) {
-      if (error.code === "ECONNABORTED" || error.code === "ETIMEDOUT") throw new Error("Website request timed out");
+      if (deadline.aborted || error.code === "ECONNABORTED" || error.code === "ETIMEDOUT") throw new Error("Website request timed out");
       if (error.message?.includes("maxContentLength")) throw new Error("Website HTML exceeded the 1 MB response limit");
       throw new Error("Could not connect to the website");
     } finally {
@@ -104,7 +108,9 @@ async function fetchWebsite(inputUrl) {
 
     const contentType = String(response.headers["content-type"] || "").toLowerCase();
     if (!contentType.includes("text/html") && !contentType.includes("application/xhtml+xml")) {
-      throw new Error("The URL did not return an HTML page");
+      throw new Error(response.status >= 400
+        ? `Website returned HTTP ${response.status} without an HTML page`
+        : "The URL did not return an HTML page");
     }
     const html = typeof response.data === "string" ? response.data : String(response.data ?? "");
     if (Buffer.byteLength(html, "utf8") > MAX_RESPONSE_BYTES) throw new Error("Website HTML exceeded the 1 MB response limit");

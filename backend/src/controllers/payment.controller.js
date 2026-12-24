@@ -116,7 +116,10 @@ const createPayment = async (req, res) => {
         mode: "skipcash", status: "pending", checkoutUrl: skipcashResult.payUrl,
       });
     } catch (providerError) {
-      db.prepare("UPDATE payments SET status = 'failed', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending'").run(localPayment.lastInsertRowid);
+      // No HTTP response means the outcome is unknown, so the order stays pending.
+      if (!providerError.isAxiosError || providerError.response) {
+        db.prepare("UPDATE payments SET status = 'failed', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending'").run(localPayment.lastInsertRowid);
+      }
       throw providerError;
     }
   } catch (error) {
@@ -238,7 +241,12 @@ const verifySkipCashWebhook = (req, res) => {
     if (process.env.SKIPCASH_MODE !== "skipcash") return res.sendStatus(503);
     const webhookKey = process.env.SKIPCASH_WEBHOOK_KEY;
     const received = req.get("authorization");
-    const event = req.body || {};
+    // SkipCash sends PascalCase keys (PaymentId, StatusId, ...).
+    const body = req.body || {};
+    const event = {
+      paymentId: body.PaymentId, amount: body.Amount, statusId: body.StatusId,
+      transactionId: body.TransactionId, custom1: body.Custom1, visaId: body.VisaId,
+    };
     if (!webhookKey || !received || !event.paymentId || event.statusId === undefined || event.amount === undefined) return res.sendStatus(401);
 
     // SkipCash Integration Manual v1.4: ordered non-empty fields, HMAC-SHA256, Base64.
@@ -252,7 +260,8 @@ const verifySkipCashWebhook = (req, res) => {
     const receivedBuffer = Buffer.from(received);
     if (expectedBuffer.length !== receivedBuffer.length || !crypto.timingSafeEqual(expectedBuffer, receivedBuffer)) return res.sendStatus(401);
 
-    const payment = db.prepare("SELECT * FROM payments WHERE skipcash_payment_id = ? AND payment_mode = 'skipcash'").get(String(event.paymentId));
+    // Fall back to our own reference if the create call timed out before we stored theirs.
+    const payment = db.prepare("SELECT * FROM payments WHERE payment_mode = 'skipcash' AND (skipcash_payment_id = ? OR (skipcash_payment_id IS NULL AND provider_reference = ?))").get(String(event.paymentId), String(event.transactionId || ""));
     if (!payment) return res.sendStatus(404); // Ask provider to retry while payment reference is not yet reconciled.
     if (!Number.isFinite(Number(event.amount)) || Math.round(Number(payment.amount) * 100) !== Math.round(Number(event.amount) * 100)) return res.sendStatus(400);
     if (event.transactionId && String(event.transactionId) !== String(payment.provider_reference)) return res.sendStatus(400);

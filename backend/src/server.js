@@ -1,6 +1,6 @@
 const express = require("express");
 const cors = require("cors");
-require("dotenv").config();
+require("./config/env")();
 
 // Import database
 require("./config/database");
@@ -49,7 +49,7 @@ const PORT = process.env.PORT || 5000;
 
 if (require.main === module) {
   const port = Number(process.env.PORT || 5000);
-  app.listen(port, () => console.log(`Server listening on port ${port}`));
+  app.listen(port, () => console.log(`Server listening on port ${port} (WHATSAPP_MODE=${process.env.WHATSAPP_MODE || "not set"})`));
 }
 
 module.exports = app;

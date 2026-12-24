@@ -81,7 +81,7 @@ async function createAudit(req, res) {
       "Could not connect to the website", "Website exceeded the redirect limit", "Website HTML exceeded the 1 MB response limit",
       "Website redirect did not include a destination", "Website returned an invalid redirect URL"
     ];
-    const message = safeClientErrors.includes(error.message) ? error.message : "Unable to complete website audit. Check the URL and try again.";
+    const message = safeClientErrors.includes(error.message) || /^Website returned HTTP \d{3} without an HTML page$/.test(error.message) ? error.message : "Unable to complete website audit. Check the URL and try again.";
     res.status(422).json({ success: false, message });
   }
 }

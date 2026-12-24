@@ -32,8 +32,9 @@ const sendWhatsAppMessage = async (req, res) => {
       });
     }
 
+    const whatsappMode = String(process.env.WHATSAPP_MODE || "").trim().toLowerCase();
     // Live mode is deliberately restricted to the organizer-approved test recipient.
-    if (process.env.WHATSAPP_MODE === "cloud") {
+    if (whatsappMode === "cloud") {
       const normalizePhone = (value) => String(value || "").replace(/\D/g, "");
       const approvedRecipient = process.env.WHATSAPP_TEST_RECIPIENT;
       if (!approvedRecipient || normalizePhone(lead.phone) !== normalizePhone(approvedRecipient)) {
@@ -67,7 +68,7 @@ const sendWhatsAppMessage = async (req, res) => {
           message: "WhatsApp message accepted by Meta.",
         });
       } catch (error) {
-        const category = error.code === "ETIMEDOUT" ? "timeout" : "provider_error";
+        const category = error.code === "ETIMEDOUT" ? "timeout" : error.providerCode ? `meta_${error.providerCode}` : "provider_error";
         db.prepare(`INSERT INTO whatsapp_attempts (lead_id, mode, status, error_category) VALUES (?, 'cloud', 'failed', ?)`).run(leadId, category);
         db.prepare(`UPDATE lead_followups SET message_status = 'failed' WHERE id = ?`).run(leadId);
         console.error("WhatsApp Cloud API request failed");
@@ -76,10 +77,12 @@ const sendWhatsAppMessage = async (req, res) => {
     }
 
     // Mock WhatsApp mode
-    if (process.env.WHATSAPP_MODE !== "mock") {
+    if (whatsappMode !== "mock") {
       return res.status(503).json({
         success: false,
-        message: "WhatsApp integration mode is invalid.",
+        message: whatsappMode
+          ? "WhatsApp integration mode is invalid. Set WHATSAPP_MODE to mock or cloud and restart the backend."
+          : "WHATSAPP_MODE is not set on the running backend. Check backend/.env and restart it.",
       });
     }
 

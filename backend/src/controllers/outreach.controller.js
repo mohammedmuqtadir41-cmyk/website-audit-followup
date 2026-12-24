@@ -14,7 +14,7 @@ const generateOutreachDrafts = (req, res) => {
     const audit = db
       .prepare(
         `
-      SELECT id, website_url, final_url, title
+      SELECT id, website_url, final_url, title, status_code, meta_description, canonical_url, first_h1, og_title, og_description
       FROM audits
       WHERE id = ?
     `,
@@ -29,6 +29,14 @@ const generateOutreachDrafts = (req, res) => {
     }
 
     const website = audit.final_url;
+    const missing = [
+      ["page title", audit.title], ["meta description", audit.meta_description],
+      ["canonical URL", audit.canonical_url], ["H1 heading", audit.first_h1],
+      ["Open Graph title", audit.og_title], ["Open Graph description", audit.og_description],
+    ].filter(([, value]) => !value).map(([label]) => label);
+    const finding = `The page returned HTTP ${audit.status_code}. ` + (missing.length
+      ? `Not found: ${missing.join(", ")}.`
+      : "All six checked metadata fields were present.");
 
     const drafts = {
       linkedin: {
@@ -39,7 +47,7 @@ const generateOutreachDrafts = (req, res) => {
 
 A website audit can help identify missing page titles, meta descriptions, headings and other important metadata.
 
-We recently inspected a website: ${website}
+We recently inspected ${website}. ${finding}
 
 Want to understand what your website might be missing?
 
@@ -55,6 +63,7 @@ Request a website audit today!`,
 Thank you for your interest in our website audit service.
 
 We have completed a basic metadata inspection of your website: ${website}
+${finding}
 
 We would be happy to discuss the findings and possible improvements.
 

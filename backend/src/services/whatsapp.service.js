@@ -45,11 +45,10 @@ const sendWhatsAppMessage = async (phone, message) => {
       response: response.data,
     };
   } catch (error) {
-    console.error("WhatsApp API Error:", error.response?.data || error.message);
-
-    throw new Error(
-      error.response?.data?.error?.message || "Failed to send WhatsApp message",
-    );
+    const failure = new Error("WhatsApp request failed");
+    failure.code = ["ECONNABORTED", "ETIMEDOUT"].includes(error.code) ? "ETIMEDOUT" : error.code;
+    failure.providerCode = error.response?.data?.error?.code;
+    throw failure;
   }
 };
 

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { createLeadFollowup, sendWhatsAppMessage } from "../services/api";
+import { buildWhatsAppUrl } from "../services/whatsapp";
 
 function LeadForm({ auditId, onLeadSaved }) {
   const [leadName, setLeadName] = useState("");
@@ -128,16 +129,13 @@ function LeadForm({ auditId, onLeadSaved }) {
       return;
     }
 
-    const recipient = savedLeadPhone.replace(/\D/g, "");
-
-    if (recipient.length < 8 || recipient.length > 15) {
-      setMessage("Enter a valid phone number with its country code.");
+    const url = buildWhatsAppUrl(savedLeadPhone, savedLeadName);
+    if (!url) {
+      setMessage("Save the lead again with its number starting with + and the country code.");
       return;
     }
 
-    const text = `Hello ${savedLeadName || "there"}! Following up on your website audit.`;
-    const url = `https://wa.me/${recipient}?text=${encodeURIComponent(text)}`;
-
+    setMessage("Opening WhatsApp. Nothing is sent until you press Send there.");
     window.open(url, "_blank", "noopener,noreferrer");
   };
 
@@ -163,7 +161,7 @@ function LeadForm({ auditId, onLeadSaved }) {
           type="tel"
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
-          placeholder="Include country code, e.g. 919876543210"
+          placeholder="+91 followed by the number"
           required
         />
 

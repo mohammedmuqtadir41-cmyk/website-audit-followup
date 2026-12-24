@@ -59,7 +59,7 @@ function OutreachDrafts({ auditId }) {
               <strong>Metric:</strong> {drafts.linkedin.metric}
             </p>
 
-            <textarea rows={9} readOnly value={drafts.linkedin.message} />
+            <textarea rows={9} aria-label="linkedin draft" value={drafts.linkedin.message} onChange={(e) => setDrafts({ ...drafts, linkedin: { ...drafts.linkedin, message: e.target.value } })} />
 
             <button onClick={() => copyDraft(drafts.linkedin.message)}>
               Copy LinkedIn Draft
@@ -81,7 +81,7 @@ function OutreachDrafts({ auditId }) {
               <strong>Metric:</strong> {drafts.whatsapp.metric}
             </p>
 
-            <textarea rows={9} readOnly value={drafts.whatsapp.message} />
+            <textarea rows={9} aria-label="whatsapp draft" value={drafts.whatsapp.message} onChange={(e) => setDrafts({ ...drafts, whatsapp: { ...drafts.whatsapp, message: e.target.value } })} />
 
             <button onClick={() => copyDraft(drafts.whatsapp.message)}>
               Copy WhatsApp Draft

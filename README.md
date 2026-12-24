@@ -16,13 +16,13 @@ This is a basic metadata inspection, not a full SEO, security, performance, or r
 
 | Requirement | Current state | Verification / remaining gap |
 |---|---|---|
-| Metadata audit and missing fields | Implemented, not yet runtime-verified | Controlled HTML extraction test added; live public-site request needs local run. |
+| Metadata audit and missing fields | Tested with mocked HTML | A live public-site request still needs a local run. |
 | SSRF controls and redirect checks | Implemented, not yet runtime-verified | Rejects local/IP destinations, validates DNS and pins connection per hop; egress firewall would further harden it. |
 | SQLite history and seed data | Implemented | Database migrations are additive; run `npm run seed` for fictional data. |
 | Explicit WhatsApp opt-in and mock attempts | Implemented, tests added | Live Meta send/webhook delivery not verified without organizer test credentials. |
 | SkipCash payment and repeated-event handling | Mock flow implemented, live adapter unverified | Current generated docs and legacy manual differ on Authorization; organizer must confirm applicable contract. |
 | Activity and outreach drafts | Implemented | Inspect from UI; drafts are never sent automatically. |
-| Automated tests and CI workflow | Implemented, execution blocked in this environment | Dependency installation timed out and registry packages were not available locally, so Jest could not be executed here. CI has not been remotely verified. |
+| Automated tests and CI workflow | 13 tests, frontend lint and build passed locally (24 Dec 2026) | GitHub Actions has not been run remotely. |
 
 
 ## Requirements
@@ -180,3 +180,27 @@ Use the [current SkipCash API docs](https://skmtc.dev/skipcash/apis/skipcash-api
 ## CI
 
 `.github/workflows/ci.yml` runs backend tests on pushes and pull requests to `main`/`master`. To reproduce locally, run `cd backend; npm ci; npm test`. The existence of the workflow does not imply that a remote GitHub Actions run passed.
+
+## Provider verification steps
+
+- **SkipCash:** set `SKIPCASH_MODE=skipcash` with sandbox keys, and register `https://<public-backend>/api/audits/skipcash/webhook` in the portal. Signature fields and PascalCase keys were checked against third-party SDKs and a copy of the integration manual, not the official site. Confirm them at https://dev.skipcash.app/. There is no status-lookup call, so a missed webhook leaves the order pending.
+- **Meta:** add the test recipient in the app dashboard, set `WHATSAPP_MODE=cloud`, and set `WHATSAPP_TEST_RECIPIENT` to the same number with country code.
+- **Vercel:** the database is in `/tmp` there and is not durable. Demo persistence locally.
+
+## Demo checklist
+
+1. Audit a public page, then try `http://localhost:5000` and show the rejection.
+2. Restart the backend and show that the history is still there.
+3. Save a fictional lead with consent and send in mock mode.
+4. Create a mock payment, mark it paid, and show the activity view.
+5. Edit and copy the outreach drafts, then run `npm test`.
+
+## AI work log
+
+Claude (AI assistant) reviewed the code and patched SkipCash webhook parsing and timeout handling, the fetch deadline, WhatsApp error categories, lead validation, outreach findings, the activity view, the `ipaddr.js` dependency and CI, and added three tests. It ran tests, lint and build in a Linux sandbox. No live provider call or browser check was made. Add your own work and any other AI tools used.
+
+## WhatsApp buttons
+
+- **Send via Cloud API / Mock** calls the backend. `mocked` means nothing was sent, `accepted` means Meta took the request, and `sent`, `delivered`, `read` or `failed` come from the webhook. The startup log shows the mode in use.
+- **Open WhatsApp with Message** only opens a prefilled chat. The saved number must start with `+` (or `00`) and the country code.
+- Phone testing: run `npm run dev -- --host` in `frontend` and open the Network URL on the same Wi-Fi.

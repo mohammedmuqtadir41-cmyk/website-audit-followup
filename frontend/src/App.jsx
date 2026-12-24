@@ -290,6 +290,7 @@ function App() {
           </div>
           {selectedAudit ? (
             <LeadForm
+              key={selectedAudit.id || selectedAudit.auditId}
               auditId={selectedAudit.id || selectedAudit.auditId}
               onLeadSaved={setSavedLead}
             />

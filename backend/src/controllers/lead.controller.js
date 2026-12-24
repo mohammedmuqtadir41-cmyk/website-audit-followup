@@ -46,6 +46,13 @@ const createLeadFollowup = (req, res) => {
       });
     }
 
+    if ([leadName, phone, email, street, city, state, country, postalCode].some((v) => typeof v !== "string" || !v.trim())) {
+      return res.status(400).json({ success: false, message: "Customer details must be text" });
+    }
+    if (!/^\+?[\d\s()-]{8,20}$/.test(phone.trim())) {
+      return res.status(400).json({ success: false, message: "Enter a test phone number with its country code" });
+    }
+
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return res.status(400).json({
         success: false,

@@ -68,6 +68,7 @@ function ActivityDashboard({ auditId }) {
             <strong>{lead.lead_name}</strong>
             <p>Phone: {lead.phone}</p>
             <p>WhatsApp Consent: {lead.whatsapp_opt_in ? "Yes" : "No"}</p>
+            {lead.consent_at && <p>Consent recorded (UTC): {lead.consent_at}</p>}
             <p>Message Status: {lead.message_status}</p>
             <small>{lead.created_at}</small>
           </div>
@@ -84,6 +85,8 @@ function ActivityDashboard({ auditId }) {
             <strong>{item.lead_name}</strong>
             <p>Mode: {item.mode.toUpperCase()}</p>
             <p>Status: {item.status.toUpperCase()}</p>
+            {item.provider_message_id && <p>Provider message ID: {item.provider_message_id}</p>}
+            {item.error_category && <p>Failure: {item.error_category}</p>}
             <small>{item.created_at}</small>
           </div>
         ))

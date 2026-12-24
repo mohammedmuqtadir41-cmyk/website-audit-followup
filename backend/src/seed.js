@@ -1,4 +1,4 @@
-require("dotenv").config();
+require("./config/env")();
 const db = require("./config/database");
 
 const existing = db.prepare("SELECT id FROM audits WHERE website_url = ?").get("https://demo.example.test/");
